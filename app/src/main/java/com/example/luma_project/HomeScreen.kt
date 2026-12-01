@@ -4,11 +4,30 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.*
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +48,7 @@ fun HomeScreen(
     onNavigateToIncome: () -> Unit = {},
     onNavigateToExpenses: () -> Unit = {},
     onNavigateToInsights: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
     onAddClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
 ) {
@@ -39,25 +59,27 @@ fun HomeScreen(
     val balanceStr = String.format(Locale.US, "€%,.2f", viewModel.netWorth)
     val expenditureStr = String.format(Locale.US, "€%,.2f", viewModel.totalExpenditure)
     val transactions = viewModel.user.accounts.flatMap { it.transactions }
+    val aiInsight = viewModel.generateAiSpendingInsights()
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
                     Text(
                         text = "Luma",
-                        fontSize = 18.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = black
                     )
                 },
                 navigationIcon = {
-                    Text(
-                        text = "☰",
-                        fontSize = 24.sp,
-                        color = black,
-                        modifier = Modifier.padding(start = 16.dp)
-                    )
+                    IconButton(onClick = onNavigateToProfile) {
+                        Text(
+                            text = "☰",
+                            fontSize = 24.sp,
+                            color = black
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.White
@@ -88,18 +110,19 @@ fun HomeScreen(
                 .background(Color.White)
                 .padding(innerPadding)
                 .padding(horizontal = 19.dp)
+                .verticalScroll(rememberScrollState())
         ) {
 
             Spacer(modifier = Modifier.height(25.dp))
 
-            // Income, Balance and Expenditure
+            // Income, Balance and Expenditure Summary Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                SummaryItem("Income", incomeStr)
-                SummaryItem("Balance", balanceStr)
-                SummaryItem("Expenditure", expenditureStr)
+                SummaryItem("Income", incomeStr, onClick = onNavigateToIncome)
+                SummaryItem("Balance", balanceStr, onClick = {})
+                SummaryItem("Expenditure", expenditureStr, onClick = onNavigateToExpenses)
             }
 
             Spacer(modifier = Modifier.height(38.dp))
@@ -108,10 +131,8 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(151.dp)
-                    .clickable {
-                        onNavigateToInsights()
-                    }
+                    .heightIn(min = 140.dp)
+                    .clickable { onNavigateToInsights() }
                     .border(
                         width = 1.dp,
                         color = Color.LightGray.copy(alpha = 0.6f),
@@ -121,17 +142,17 @@ fun HomeScreen(
                 verticalAlignment = Alignment.Top
             ) {
                 Text(
-                    text = "ⓘ",
-                    fontSize = 27.sp,
-                    color = black
+                    text = "✦",
+                    fontSize = 26.sp,
+                    color = Color(0xFF6750A4)
                 )
 
-                Spacer(modifier = Modifier.width(20.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
                 Column {
                     Text(
-                        text = "AI Summary",
-                        fontSize = 20.sp,
+                        text = aiInsight.summaryTitle,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = black
                     )
@@ -139,9 +160,10 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Your financial summary will appear here.",
-                        fontSize = 14.sp,
-                        color = grey
+                        text = aiInsight.summaryText,
+                        fontSize = 13.sp,
+                        color = grey,
+                        lineHeight = 18.sp
                     )
                 }
             }
@@ -198,7 +220,7 @@ fun MonthSoFarChartCard(total: String, transactions: List<Transaction>) {
         val expenseTxs = transactions.filter { it.isExpense }
         val maxAmount = expenseTxs.maxOfOrNull { abs(it.amount) }?.coerceAtLeast(100.0) ?: 100.0
         val dataPoints = listOf(1, 5, 10, 15, 20, 25, 30).map { day ->
-            val match = expenseTxs.filter { it.day in (day..day + 4) }.sumOf { abs(it.amount) }
+            val match = expenseTxs.filter { it.day in day..(day + 4) }.sumOf { abs(it.amount) }
             (match / maxAmount).toFloat().coerceIn(0.1f, 1f)
         }
         val days = listOf("1", "5", "10", "15", "20", "25", "30")
@@ -243,8 +265,10 @@ fun MonthSoFarChartCard(total: String, transactions: List<Transaction>) {
 
 // Summary item
 @Composable
-fun SummaryItem(title: String, amount: String) {
-    Column {
+fun SummaryItem(title: String, amount: String, onClick: () -> Unit = {}) {
+    Column(
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
         Text(
             text = title,
             fontSize = 12.sp,
@@ -256,29 +280,6 @@ fun SummaryItem(title: String, amount: String) {
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.DarkGray
-        )
-    }
-}
-
-// Home button (kept in case it is used elsewhere)
-@Composable
-fun HomeButton(text: String, onClick: () -> Unit = {}) {
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF292929)
-        ),
-        shape = RoundedCornerShape(7.dp),
-        contentPadding = PaddingValues(
-            horizontal = 14.dp,
-            vertical = 5.dp
-        )
-    ) {
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Normal,
-            color = Color.White
         )
     }
 }

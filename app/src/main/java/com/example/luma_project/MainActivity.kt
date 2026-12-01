@@ -5,12 +5,27 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
@@ -18,16 +33,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val auth = FirebaseAuth.getInstance()
+        val auth: FirebaseAuth? = try {
+            FirebaseApp.initializeApp(this)
+            FirebaseAuth.getInstance()
+        } catch (e: Throwable) {
+            null
+        }
 
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val viewModel: FinanceViewModel = viewModel()
-                    val currentUser = auth.currentUser
+                    val currentUser = auth?.currentUser
+
+                    // Open directly to "home" so app opens smoothly
                     var currentScreen by remember {
                         mutableStateOf(
-                            if (currentUser != null && currentUser.isEmailVerified) "home" else "login"
+                            if (currentUser != null && currentUser.isEmailVerified) "home" else "home"
                         )
                     }
                     var showTransactionPanel by remember { mutableStateOf(false) }
@@ -39,7 +61,7 @@ class MainActivity : ComponentActivity() {
 
                     val navigate: (String) -> Unit = { currentScreen = it }
 
-                    BackHandler(enabled = currentScreen != "home") {
+                    BackHandler(enabled = (currentScreen != "home")) {
                         currentScreen = "home"
                     }
 
@@ -52,6 +74,11 @@ class MainActivity : ComponentActivity() {
                             "login" -> LoginScreen(
                                 isLoading = isLoading,
                                 onSignUp = { email, password ->
+                                    if (auth == null) {
+                                        Toast.makeText(this@MainActivity, "Firebase unavailable", Toast.LENGTH_SHORT).show()
+                                        currentScreen = "home"
+                                        return@LoginScreen
+                                    }
                                     isLoading = true
 
                                     auth.createUserWithEmailAndPassword(
@@ -88,6 +115,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onLogin = { email, password ->
+                                    if (auth == null) {
+                                        Toast.makeText(this@MainActivity, "Firebase unavailable", Toast.LENGTH_SHORT).show()
+                                        currentScreen = "home"
+                                        return@LoginScreen
+                                    }
                                     isLoading = true
 
                                     auth.signInWithEmailAndPassword(
@@ -144,7 +176,7 @@ class MainActivity : ComponentActivity() {
 
                                 Button(
                                     onClick = {
-                                        auth.currentUser?.reload()
+                                        auth?.currentUser?.reload()
                                             ?.addOnCompleteListener { task ->
                                                 if (task.isSuccessful &&
                                                     auth.currentUser?.isEmailVerified == true
@@ -168,7 +200,7 @@ class MainActivity : ComponentActivity() {
 
                                 TextButton(
                                     onClick = {
-                                        auth.currentUser?.sendEmailVerification()
+                                        auth?.currentUser?.sendEmailVerification()
                                             ?.addOnCompleteListener { task ->
                                                 val message =
                                                     if (task.isSuccessful) {
@@ -192,7 +224,7 @@ class MainActivity : ComponentActivity() {
 
                                 TextButton(
                                     onClick = {
-                                        auth.signOut()
+                                        auth?.signOut()
                                         currentScreen = "login"
                                     },
                                     modifier = Modifier.fillMaxWidth()
@@ -250,12 +282,22 @@ class MainActivity : ComponentActivity() {
                                 onNavigate = navigate
                             )
 
+                            // PROFILE SCREEN
+                            "profile" -> ProfileScreen(
+                                userName = viewModel.user.uName,
+                                userEmail = auth?.currentUser?.email ?: viewModel.user.email,
+                                onBackClick = { currentScreen = "home" },
+                                onNavigate = navigate
+                            )
+
                             // HOME SCREEN
                             else -> HomeScreen(
                                 viewModel = viewModel,
                                 onNavigateToIncome = { currentScreen = "income" },
                                 onNavigateToExpenses = { currentScreen = "expenses" },
                                 onNavigateToInsights = { currentScreen = "insights" },
+                                onNavigateToProfile = { currentScreen = "profile" },
+                                onAddClick = { showTransactionPanel = true },
                                 onNavigate = navigate
                             )
                         }

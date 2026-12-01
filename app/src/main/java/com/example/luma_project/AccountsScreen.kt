@@ -2,7 +2,17 @@ package com.example.luma_project
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -12,14 +22,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.ArrowCircleLeft
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -28,7 +55,7 @@ import java.util.Locale
 
 data class Account(val name: String, val balance: String)
 
-// ---------- Colors ----------
+// ---------- Colors (taken from the design) ----------
 
 private val CardBackground = Color(0xFFFDF7FF)
 private val CardBorder = Color(0xFFCAC4D0)
@@ -39,16 +66,29 @@ private val PurpleAccent = Color(0xFF6750A4)
 
 // ---------- Screen ----------
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountsScreen(
-    viewModel: FinanceViewModel,
+    viewModel: FinanceViewModel? = null,
+    netWorth: String = "€0.00",
+    accounts: List<Account> = emptyList(),
+    onAddAccount: (name: String, type: String, balance: Double) -> Unit = { _, _, _ -> },
     onBackClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    val netWorthStr = String.format(Locale.US, "€%,.2f", viewModel.netWorth)
-    val accounts = viewModel.user.accounts.map { Account(it.aName, String.format(Locale.US, "€%,.2f", it.Balance)) }
+    var accountNameInput by remember { mutableStateOf("") }
+    var accountTypeInput by remember { mutableStateOf("Checking") }
+    var balanceInput by remember { mutableStateOf("") }
+
+    val displayNetWorth = viewModel?.let {
+        String.format(Locale.US, "€%,.2f", it.netWorth)
+    } ?: netWorth
+
+    val displayAccounts = viewModel?.let { vm ->
+        vm.user.accounts.map { acc ->
+            Account(acc.aName, String.format(Locale.US, "€%,.2f", acc.Balance))
+        }
+    } ?: accounts
 
     Scaffold(
         containerColor = Color.White,
@@ -57,9 +97,12 @@ fun AccountsScreen(
             FloatingActionButton(
                 onClick = { showAddDialog = true },
                 containerColor = PurpleAccent,
-                contentColor = Color.White,
+                contentColor = Color.White
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Add Account")
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Add Account"
+                )
             }
         }
     ) { innerPadding ->
@@ -68,11 +111,18 @@ fun AccountsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            Header(netWorth = netWorthStr, onBackClick = onBackClick)
+            Header(netWorth = displayNetWorth, onBackClick = onBackClick)
 
-            if (accounts.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Text("No accounts found. Tap '+' to create one.", color = Color.Gray, modifier = Modifier.padding(top = 32.dp))
+            if (displayAccounts.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Text(
+                        text = "No accounts found. Tap + to add an account.",
+                        color = Color(0xFF888888),
+                        modifier = Modifier.padding(top = 32.dp)
+                    )
                 }
             } else {
                 LazyColumn(
@@ -80,7 +130,7 @@ fun AccountsScreen(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    items(accounts) { account ->
+                    items(displayAccounts) { account ->
                         AccountCard(account)
                     }
                 }
@@ -88,110 +138,77 @@ fun AccountsScreen(
         }
 
         if (showAddDialog) {
-            AddAccountDialog(
-                onDismiss = { showAddDialog = false },
-                onConfirm = { name, type, balance, jointEmail ->
-                    viewModel.addAccount(name, type, balance, jointEmail)
-                    showAddDialog = false
+            AlertDialog(
+                onDismissRequest = { showAddDialog = false },
+                title = { Text("Add New Account") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = accountNameInput,
+                            onValueChange = { accountNameInput = it },
+                            label = { Text("Account Name") },
+                            placeholder = { Text("e.g. Checking, Savings") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = accountTypeInput,
+                            onValueChange = { accountTypeInput = it },
+                            label = { Text("Account Type") },
+                            placeholder = { Text("Checking, Savings, Credit") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = balanceInput,
+                            onValueChange = { balanceInput = it },
+                            label = { Text("Initial Balance (€)") },
+                            placeholder = { Text("0.00") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val balanceVal = balanceInput.toDoubleOrNull() ?: 0.0
+                            if (accountNameInput.isNotBlank()) {
+                                if (viewModel != null) {
+                                    viewModel.addAccount(
+                                        name = accountNameInput.trim(),
+                                        type = accountTypeInput.ifBlank { "Checking" },
+                                        initialBalance = balanceVal
+                                    )
+                                } else {
+                                    onAddAccount(
+                                        accountNameInput.trim(),
+                                        accountTypeInput.ifBlank { "Checking" },
+                                        balanceVal
+                                    )
+                                }
+                                accountNameInput = ""
+                                accountTypeInput = "Checking"
+                                balanceInput = ""
+                                showAddDialog = false
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = PurpleAccent)
+                    ) {
+                        Text("Add Account")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAddDialog = false }) {
+                        Text("Cancel")
+                    }
                 }
             )
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AddAccountDialog(onDismiss: () -> Unit, onConfirm: (String, String, Double, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var selectedType by remember { mutableStateOf("Daily Spending") }
-    var balanceStr by remember { mutableStateOf("") }
-    var jointEmail by remember { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(false) }
-
-    val accountTypes = listOf("Daily Spending", "Savings", "Debt")
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New Account", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Account Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedType,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Account Type") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        accountTypes.forEach { typeOption ->
-                            DropdownMenuItem(
-                                text = { Text(typeOption) },
-                                onClick = {
-                                    selectedType = typeOption
-                                    expanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = balanceStr,
-                    onValueChange = { balanceStr = it },
-                    label = { Text("Initial Balance") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = jointEmail,
-                    onValueChange = { jointEmail = it },
-                    label = { Text("Joint User Email (Optional)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val bal = balanceStr.toDoubleOrNull() ?: 0.0
-                    if (name.isNotBlank()) {
-                        onConfirm(name, selectedType, bal, jointEmail.trim())
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = PurpleAccent)
-            ) {
-                Text("Add")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }
 
 @Composable
@@ -257,6 +274,7 @@ private fun AccountCard(account: Account) {
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Avatar with first letter
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -286,5 +304,18 @@ private fun AccountCard(account: Account) {
                 )
             }
         }
+    }
+}
+
+// ---------- Preview ----------
+
+@Preview(showBackground = true)
+@Composable
+private fun AccountsScreenPreview() {
+    MaterialTheme {
+        AccountsScreen(
+            netWorth = "123,456",
+            accounts = List(5) { Account("Account Name", "12,345") },
+        )
     }
 }

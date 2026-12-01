@@ -1,19 +1,39 @@
 package com.example.luma_project
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
+import kotlin.math.atan2
+
+data class PieSliceData(
+    val label: String,
+    val amount: Double,
+    val percentage: Float,
+    val color: Color
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,18 +49,58 @@ fun InsightsScreen(
     val grey = Color(0xFF888888)
     val primaryPurple = Color(0xFF6750A4)
 
-    val totalInc = viewModel.totalIncome.coerceAtLeast(1.0)
-    val totalExp = viewModel.totalExpenditure
-    val incomeFraction = (totalInc / (totalInc + totalExp)).toFloat().coerceIn(0.1f, 0.9f)
-    val incomeSweep = incomeFraction * 360f
-    val expenseSweep = 360f - incomeSweep
+    var aiInsight by remember(viewModel.geminiAnalysisText) {
+        mutableStateOf(viewModel.generateAiSpendingInsights())
+    }
+
+    // Colors palette for categories
+    val categoryColors = listOf(
+        Color(0xFF4CAF50), // Groceries - Green
+        Color(0xFF1E88E5), // Utilities - Blue
+        Color(0xFF8E24AA), // Food & Drink - Purple
+        Color(0xFFFB8C00), // Travel - Orange
+        Color(0xFFD81B60), // Retail - Pink
+        Color(0xFF00ACC1), // Entertainment - Teal
+        Color(0xFF546E7A)  // General - Slate
+    )
+
+    // Build slices: Income vs Expenses categories
+    val pieSlices = remember(aiInsight, viewModel.totalIncome, viewModel.totalExpenditure) {
+        val list = mutableListOf<PieSliceData>()
+        val totalExp = viewModel.totalExpenditure
+        val totalInc = viewModel.totalIncome
+
+        if (totalExp > 0) {
+            aiInsight.categoryBreakdown.forEachIndexed { index, cat ->
+                val sliceColor = categoryColors[index % categoryColors.size]
+                list.add(
+                    PieSliceData(
+                        label = cat.categoryName,
+                        amount = cat.totalAmount,
+                        percentage = cat.percentageOfTotal,
+                        color = sliceColor
+                    )
+                )
+            }
+        } else if (totalInc > 0) {
+            list.add(
+                PieSliceData(
+                    label = "Income",
+                    amount = totalInc,
+                    percentage = 1.0f,
+                    color = Color(0xFF2E7D32)
+                )
+            )
+        }
+        list
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Insights",
+                        text = "Insights & Breakdown",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = black
@@ -68,12 +128,13 @@ fun InsightsScreen(
                 .fillMaxSize()
                 .background(Color.White)
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Calendar Card (interactive, bounded by profile creation date to current date)
+            // Calendar Card
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -89,8 +150,8 @@ fun InsightsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "<", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = black, modifier = Modifier.clickable {})
-                        
+                        Text(text = "<", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = black)
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
@@ -108,7 +169,7 @@ fun InsightsScreen(
                             }
                         }
 
-                        Text(text = ">", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = black, modifier = Modifier.clickable {})
+                        Text(text = ">", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = black)
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -153,6 +214,7 @@ fun InsightsScreen(
                                             )
                                             .clickable {
                                                 viewModel.selectDate(dayNum, viewModel.selectedMonth, viewModel.selectedYear)
+                                                aiInsight = viewModel.generateAiSpendingInsights()
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -172,55 +234,164 @@ fun InsightsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Dynamic Pie Chart based on user income/expenditure and time frame
-            Box(
+            // Interactive Donut Pie Chart Card
+            Card(
                 modifier = Modifier
-                    .size(130.dp)
-                    .clickable { onNavigateToExpenses() },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .border(1.dp, Color.LightGray.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawArc(
-                        color = Color(0xFF81C784), // Income green
-                        startAngle = 0f,
-                        sweepAngle = incomeSweep,
-                        useCenter = true
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Spending Breakdown",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = black,
+                        modifier = Modifier.align(Alignment.Start)
                     )
-                    drawArc(
-                        color = primaryPurple, // Expenses / purple
-                        startAngle = incomeSweep,
-                        sweepAngle = expenseSweep,
-                        useCenter = true
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    InteractiveDonutPieChart(
+                        slices = pieSlices,
+                        totalExpenses = viewModel.totalExpenditure,
+                        onNavigateToExpenses = onNavigateToExpenses
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // AI Overview Button
+            // AI Overview Card
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, primaryPurple.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFDF7FF)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = "✦", color = primaryPurple, fontSize = 22.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Gemini AI Insights",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = black
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = primaryPurple.copy(alpha = 0.15f)
+                        ) {
+                            Text(
+                                text = "Savings: ${aiInsight.savingsRate.toInt()}%",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryPurple,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (viewModel.isGeminiLoading) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = primaryPurple
+                            )
+                            Text(
+                                text = "Asking Gemini AI to analyze your spending...",
+                                fontSize = 13.sp,
+                                color = grey
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = aiInsight.summaryText,
+                            fontSize = 14.sp,
+                            color = black,
+                            lineHeight = 20.sp
+                        )
+                    }
+
+                    if (aiInsight.tips.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "AI Smart Tips",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = black
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        aiInsight.tips.forEach { tip ->
+                            Row(
+                                modifier = Modifier.padding(vertical = 3.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Text(text = "• ", color = primaryPurple, fontWeight = FontWeight.Bold)
+                                Text(text = tip, fontSize = 13.sp, color = grey, lineHeight = 18.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // AI Re-Analyze Button
             Button(
-                onClick = {},
+                onClick = {
+                    viewModel.analyzeSpendingWithGemini()
+                    aiInsight = viewModel.generateAiSpendingInsights()
+                },
+                enabled = !viewModel.isGeminiLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = primaryPurple),
                 shape = RoundedCornerShape(50.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(text = "✦", color = Color.White, fontSize = 15.sp)
+                    Text(text = "✦", color = Color.White, fontSize = 16.sp)
                     Text(
-                        text = "AI Overview",
+                        text = if (viewModel.isGeminiLoading) "Analyzing with Gemini..." else "Ask Gemini AI",
                         color = Color.White,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Income and Expenses Access Buttons
             Row(
@@ -243,6 +414,174 @@ fun InsightsScreen(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(text = "Expenses", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+fun InteractiveDonutPieChart(
+    slices: List<PieSliceData>,
+    totalExpenses: Double,
+    onNavigateToExpenses: () -> Unit
+) {
+    var selectedSlice by remember(slices) { mutableStateOf<PieSliceData?>(slices.firstOrNull()) }
+
+    if (slices.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "No expenses recorded to chart yet.",
+                color = Color.Gray,
+                fontSize = 14.sp
+            )
+        }
+        return
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier.size(190.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(slices) {
+                        detectTapGestures { tapOffset ->
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val dx = tapOffset.x - center.x
+                            val dy = tapOffset.y - center.y
+                            var angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                            if (angle < 0) angle += 360f
+
+                            var startAngle = 0f
+                            slices.forEach { slice ->
+                                val sweep = slice.percentage * 360f
+                                if (angle >= startAngle && angle < (startAngle + sweep)) {
+                                    selectedSlice = slice
+                                }
+                                startAngle += sweep
+                            }
+                        }
+                    }
+            ) {
+                val strokeWidth = 26.dp.toPx()
+                val diameter = size.minDimension - strokeWidth
+                val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+                val arcSize = Size(diameter, diameter)
+
+                var currentAngle = -90f
+                slices.forEach { slice ->
+                    val sweepAngle = (slice.percentage * 360f)
+                    val isSelected = (selectedSlice == slice)
+                    val strokeToUse = if (isSelected) strokeWidth + 6.dp.toPx() else strokeWidth
+
+                    drawArc(
+                        color = slice.color,
+                        startAngle = currentAngle,
+                        sweepAngle = (sweepAngle - 2f).coerceAtLeast(1f),
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeToUse, cap = StrokeCap.Round)
+                    )
+                    currentAngle += sweepAngle
+                }
+            }
+
+            // Center details display
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .padding(24.dp)
+                    .clickable { onNavigateToExpenses() }
+            ) {
+                val activeSlice = selectedSlice ?: slices.firstOrNull()
+                Text(
+                    text = activeSlice?.label ?: "Total",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF222222),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = String.format(Locale.US, "€%,.2f", activeSlice?.amount ?: totalExpenses),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = activeSlice?.color ?: Color(0xFF6750A4),
+                    textAlign = TextAlign.Center
+                )
+                if (activeSlice != null) {
+                    Text(
+                        text = "${(activeSlice.percentage * 100).toInt()}% of total",
+                        fontSize = 11.sp,
+                        color = Color(0xFF888888),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Interactive Legend Items Grid
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            slices.chunked(2).forEach { rowSlices ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ) {
+                    rowSlices.forEach { slice ->
+                        val isSelected = selectedSlice == slice
+                        Surface(
+                            onClick = { selectedSlice = slice },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isSelected) slice.color.copy(alpha = 0.15f) else Color(0xFFF5F5F5),
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 0.dp,
+                                color = if (isSelected) slice.color else Color.Transparent
+                            ),
+                            modifier = Modifier.padding(2.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .background(slice.color, CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = slice.label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = Color(0xFF222222)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "${(slice.percentage * 100).toInt()}%",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF888888)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

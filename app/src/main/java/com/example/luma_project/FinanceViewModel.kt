@@ -4,14 +4,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.ai.client.generativeai.GenerativeModel
 import com.example.luma_project.data.Account
 import com.example.luma_project.data.Recurring
 import com.example.luma_project.data.Transaction
 import com.example.luma_project.data.User
+import kotlinx.coroutines.launch
 import java.sql.Date
 import java.util.Calendar
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
+
+data class CategorySpending(
+    val categoryName: String,
+    val totalAmount: Double,
+    val percentageOfTotal: Float
+)
+
+data class AiSpendingInsight(
+    val summaryTitle: String,
+    val summaryText: String,
+    val savingsRate: Double,
+    val topCategory: CategorySpending?,
+    val categoryBreakdown: List<CategorySpending>,
+    val tips: List<String>
+)
 
 class FinanceViewModel : ViewModel() {
     val profileCreationYear = 2025
@@ -21,6 +40,16 @@ class FinanceViewModel : ViewModel() {
     var selectedYear by mutableStateOf(2025)
     var selectedMonth by mutableStateOf(10) // October
     var selectedDay by mutableStateOf(24)
+
+    var isGeminiLoading by mutableStateOf(false)
+    var geminiAnalysisText by mutableStateOf<String?>(null)
+
+    private val generativeModel by lazy {
+        GenerativeModel(
+            modelName = "gemini-1.5-flash",
+            apiKey = BuildConfig.GEMINI_API_KEY
+        )
+    }
 
     var user by mutableStateOf(
         User(
@@ -189,4 +218,119 @@ class FinanceViewModel : ViewModel() {
         get() = allTransactions.filter { (_, _, day) ->
             selectedDay == 0 || day == selectedDay
         }
+
+    fun analyzeSpendingWithGemini() {
+        if (BuildConfig.GEMINI_API_KEY.isBlank()) {
+            return
+        }
+
+        isGeminiLoading = true
+        viewModelScope.launch {
+            try {
+                val income = String.format(Locale.US, "%.2f", totalIncome)
+                val expenses = String.format(Locale.US, "%.2f", totalExpenditure)
+                val txSummary = allTransactions.take(10).joinToString { (tx, _, _) ->
+                    "${tx.title} (${tx.catagory}): €${abs(tx.amount)}"
+                }
+
+                val prompt = """
+                    You are Luma, an expert personal finance AI assistant.
+                    Analyze the user's spending data for this month:
+                    - Total Monthly Income: €$income
+                    - Total Monthly Expenditure: €$expenses
+                    - Recent Transactions: $txSummary
+                    
+                    Provide a concise 2-sentence spending insight and 1 practical tip for managing their budget. Keep it friendly and concise under 50 words.
+                """.trimIndent()
+
+                val response = generativeModel.generateContent(prompt)
+                geminiAnalysisText = response.text?.ifBlank { null }
+            } catch (e: Exception) {
+                geminiAnalysisText = null
+            } finally {
+                isGeminiLoading = false
+            }
+        }
+    }
+
+    /**
+     * AI Spending Insights Analyzer Engine
+     */
+    fun generateAiSpendingInsights(): AiSpendingInsight {
+        val allExpenses = user.accounts.flatMap { acc ->
+            acc.transactions.filter { it.isExpense }
+        }
+
+        val totalExp = totalExpenditure
+        val totalInc = totalIncome
+
+        if (allExpenses.isEmpty()) {
+            return AiSpendingInsight(
+                summaryTitle = "No Spending Detected Yet",
+                summaryText = geminiAnalysisText ?: "Start adding transactions to get real-time AI spending insights and category breakdowns.",
+                savingsRate = if (totalInc > 0) 100.0 else 0.0,
+                topCategory = null,
+                categoryBreakdown = emptyList(),
+                tips = listOf(
+                    "Add your recurring monthly expenses to track cashflow.",
+                    "Set up checking and savings accounts to organize your funds."
+                )
+            )
+        }
+
+        // Group expenses by category
+        val categoryMap = allExpenses.groupBy { it.catagory.ifBlank { "General" } }
+            .mapValues { entry -> entry.value.sumOf { abs(it.amount) } }
+
+        val breakdownList = categoryMap.map { (cat, amt) ->
+            val fraction = if (totalExp > 0) (amt / totalExp).toFloat() else 0f
+            CategorySpending(cat, amt, fraction)
+        }.sortedByDescending { it.totalAmount }
+
+        val topCategory = breakdownList.firstOrNull()
+        val netBalance = totalInc - totalExp
+
+        val savingsRate = if (totalInc > 0) {
+            ((totalInc - totalExp) / totalInc * 100.0).coerceIn(-100.0, 100.0)
+        } else {
+            0.0
+        }
+
+        val summaryTitle: String
+        val summaryText: String
+        val tips = mutableListOf<String>()
+
+        if (netBalance >= 0) {
+            summaryTitle = "Healthy Spending Status"
+            summaryText = geminiAnalysisText ?: if (topCategory != null) {
+                "You're in positive cashflow! Your largest expense area is ${topCategory.categoryName} (€${String.format(Locale.US, "%.2f", topCategory.totalAmount)})."
+            } else {
+                "You have a positive cashflow balance this month."
+            }
+        } else {
+            summaryTitle = "Budget Alert: High Expenses"
+            summaryText = geminiAnalysisText ?: "Expenses exceed income by €${String.format(Locale.US, "%.2f", abs(netBalance))}. Primary driver: ${topCategory?.categoryName ?: "General"}"
+        }
+
+        if (topCategory != null && topCategory.percentageOfTotal > 0.35f) {
+            tips.add("High concentration: ${topCategory.categoryName} accounts for ${(topCategory.percentageOfTotal * 100).toInt()}% of total spending.")
+        }
+        if (savingsRate > 20.0) {
+            tips.add("Strong savings rate of ${savingsRate.toInt()}%! Consider putting surplus into investments or high-yield savings.")
+        } else if (savingsRate < 5.0) {
+            tips.add("Low savings rate. Aim to trim spending in non-essential categories to reach at least 15% savings.")
+        }
+        if (tips.size < 2) {
+            tips.add("Review recurring transactions regularly to eliminate unused subscriptions.")
+        }
+
+        return AiSpendingInsight(
+            summaryTitle = summaryTitle,
+            summaryText = summaryText,
+            savingsRate = savingsRate,
+            topCategory = topCategory,
+            categoryBreakdown = breakdownList,
+            tips = tips
+        )
+    }
 }
