@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.luma_project.data.User
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
@@ -36,10 +37,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val auth: FirebaseAuth? = try {
-            FirebaseApp.initializeApp(this)
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                FirebaseApp.initializeApp(this)
+            }
             FirebaseAuth.getInstance()
         } catch (e: Throwable) {
-            null
+            try {
+                val options = FirebaseOptions.Builder()
+                    .setApplicationId("1:459831959460:android:e40dca64fdc86303b8eb31")
+                    .setApiKey("AIzaSyD5-n7DriSDanvNHYLnEWp5H8BY5x7f3bE")
+                    .setProjectId("luma-8450d")
+                    .setDatabaseUrl("https://luma-8450d.firebasestorage.app")
+                    .build()
+                val app = FirebaseApp.initializeApp(this, options)
+                FirebaseAuth.getInstance(app)
+            } catch (e2: Throwable) {
+                e2.printStackTrace()
+                null
+            }
         }
 
         setContent {
