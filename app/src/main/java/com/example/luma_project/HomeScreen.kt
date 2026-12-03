@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -74,10 +77,11 @@ fun HomeScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateToProfile) {
-                        Text(
-                            text = "☰",
-                            fontSize = 24.sp,
-                            color = black
+                        Icon(
+                            imageVector = Icons.Outlined.Person,
+                            contentDescription = "Profile",
+                            tint = black,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 },
@@ -141,10 +145,11 @@ fun HomeScreen(
                     .padding(20.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = "✦",
-                    fontSize = 26.sp,
-                    color = Color(0xFF6750A4)
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    tint = Color(0xFF6750A4),
+                    modifier = Modifier.size(26.dp)
                 )
 
                 Spacer(modifier = Modifier.width(16.dp))

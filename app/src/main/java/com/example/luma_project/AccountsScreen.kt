@@ -19,9 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.ArrowCircleLeft
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -223,9 +223,9 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
             modifier = Modifier.align(Alignment.TopStart),
         ) {
             Icon(
-                imageVector = Icons.Outlined.ArrowCircleLeft,
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                 contentDescription = "Back",
-                modifier = Modifier.size(36.dp),
+                tint = TextPrimary
             )
         }
 
@@ -236,8 +236,9 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                imageVector = Icons.Outlined.StarBorder,
+                imageVector = Icons.Outlined.AccountBalanceWallet,
                 contentDescription = null,
+                tint = PurpleAccent,
                 modifier = Modifier.size(48.dp),
             )
             Text(
