@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.luma_project.data.User
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 
@@ -46,22 +48,32 @@ class MainActivity : ComponentActivity() {
                     val viewModel: FinanceViewModel = viewModel()
                     val currentUser = auth?.currentUser
 
-                    // Open directly to "home" so app opens smoothly
                     var currentScreen by remember {
                         mutableStateOf(
-                            if (currentUser != null && currentUser.isEmailVerified) "home" else "home"
+                            if (currentUser != null) "home" else "login"
                         )
                     }
                     var showTransactionPanel by remember { mutableStateOf(false) }
                     var isLoading by remember { mutableStateOf(false) }
+                    var authErrorMessage by remember { mutableStateOf<String?>(null) }
 
                     var verificationEmail by remember {
                         mutableStateOf("")
                     }
 
+                    // Load cloud user data from Firebase when logged in
+                    LaunchedEffect(currentUser?.uid) {
+                        currentUser?.uid?.let { uid ->
+                            viewModel.loadUserData(
+                                userId = uid,
+                                fallbackEmail = currentUser.email ?: ""
+                            )
+                        }
+                    }
+
                     val navigate: (String) -> Unit = { currentScreen = it }
 
-                    BackHandler(enabled = (currentScreen != "home")) {
+                    BackHandler(enabled = (currentScreen != "home" && currentScreen != "login")) {
                         currentScreen = "home"
                     }
 
@@ -70,16 +82,18 @@ class MainActivity : ComponentActivity() {
                     ) {
                         when (currentScreen) {
 
-                            // LOGIN SCREEN
+                            // LOGIN & REGISTRATION SCREEN
                             "login" -> LoginScreen(
                                 isLoading = isLoading,
-                                onSignUp = { email, password ->
+                                errorMessage = authErrorMessage,
+                                onSignUp = { name, email, password ->
                                     if (auth == null) {
                                         Toast.makeText(this@MainActivity, "Firebase unavailable", Toast.LENGTH_SHORT).show()
                                         currentScreen = "home"
                                         return@LoginScreen
                                     }
                                     isLoading = true
+                                    authErrorMessage = null
 
                                     auth.createUserWithEmailAndPassword(
                                         email.trim(),
@@ -88,29 +102,31 @@ class MainActivity : ComponentActivity() {
                                         isLoading = false
 
                                         if (task.isSuccessful) {
-                                            val user = auth.currentUser
+                                            val createdUser = auth.currentUser
+                                            val uid = createdUser?.uid ?: ""
 
-                                            user?.sendEmailVerification()
+                                            val newUser = User(
+                                                UserID = uid,
+                                                uName = name,
+                                                email = email.trim(),
+                                                password = "",
+                                                accounts = emptyList()
+                                            )
+                                            viewModel.user = newUser
+                                            viewModel.syncUserToFirebase(newUser)
+
+                                            createdUser?.sendEmailVerification()
                                                 ?.addOnCompleteListener { emailTask ->
                                                     if (emailTask.isSuccessful) {
                                                         verificationEmail = email.trim()
                                                         currentScreen = "verifyEmail"
                                                     } else {
-                                                        Toast.makeText(
-                                                            this@MainActivity,
-                                                            emailTask.exception?.message
-                                                                ?: "Could not send verification email",
-                                                            Toast.LENGTH_LONG
-                                                        ).show()
+                                                        currentScreen = "home"
                                                     }
                                                 }
                                         } else {
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                task.exception?.message
-                                                    ?: "Registration failed",
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            authErrorMessage = task.exception?.localizedMessage
+                                                ?: "Registration failed"
                                         }
                                     }
                                 },
@@ -121,6 +137,7 @@ class MainActivity : ComponentActivity() {
                                         return@LoginScreen
                                     }
                                     isLoading = true
+                                    authErrorMessage = null
 
                                     auth.signInWithEmailAndPassword(
                                         email.trim(),
@@ -129,28 +146,22 @@ class MainActivity : ComponentActivity() {
                                         isLoading = false
 
                                         if (task.isSuccessful) {
-                                            val user = auth.currentUser
-
-                                            user?.reload()
-                                                ?.addOnCompleteListener { reloadTask ->
-                                                    if (reloadTask.isSuccessful &&
-                                                        auth.currentUser?.isEmailVerified == true
-                                                    ) {
-                                                        currentScreen = "home"
-                                                    } else {
-                                                        verificationEmail = email.trim()
-                                                        currentScreen = "verifyEmail"
-                                                    }
-                                                }
+                                            val loggedInUser = auth.currentUser
+                                            if (loggedInUser != null) {
+                                                viewModel.loadUserData(
+                                                    userId = loggedInUser.uid,
+                                                    fallbackEmail = email.trim()
+                                                )
+                                            }
+                                            currentScreen = "home"
                                         } else {
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                task.exception?.message
-                                                    ?: "Login failed",
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            authErrorMessage = task.exception?.localizedMessage
+                                                ?: "Login failed. Please check your credentials."
                                         }
                                     }
+                                },
+                                onSkipAsGuest = {
+                                    currentScreen = "home"
                                 }
                             )
 
@@ -181,6 +192,9 @@ class MainActivity : ComponentActivity() {
                                                 if (task.isSuccessful &&
                                                     auth.currentUser?.isEmailVerified == true
                                                 ) {
+                                                    auth.currentUser?.uid?.let { uid ->
+                                                        viewModel.loadUserData(uid, fallbackEmail = verificationEmail)
+                                                    }
                                                     currentScreen = "home"
                                                 } else {
                                                     Toast.makeText(
@@ -225,6 +239,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(
                                     onClick = {
                                         auth?.signOut()
+                                        viewModel.logout()
                                         currentScreen = "login"
                                     },
                                     modifier = Modifier.fillMaxWidth()
@@ -287,7 +302,12 @@ class MainActivity : ComponentActivity() {
                                 userName = viewModel.user.uName,
                                 userEmail = auth?.currentUser?.email ?: viewModel.user.email,
                                 onBackClick = { currentScreen = "home" },
-                                onNavigate = navigate
+                                onNavigate = navigate,
+                                onLogout = {
+                                    auth?.signOut()
+                                    viewModel.logout()
+                                    currentScreen = "login"
+                                }
                             )
 
                             // HOME SCREEN

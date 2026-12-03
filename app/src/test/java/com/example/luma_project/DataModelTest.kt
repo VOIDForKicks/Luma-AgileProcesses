@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.sql.Date
+import java.util.Date
 
 class DataModelTest {
 
@@ -18,9 +18,9 @@ class DataModelTest {
         val recurring = Recurring(
             recurringID = "rec_01",
             isRecurring = true,
-            startDate = Date.valueOf("2025-01-01"),
-            endDate = Date.valueOf("2025-12-31"),
-            dueDate = Date.valueOf("2025-02-01"),
+            startDate = Date(),
+            endDate = Date(),
+            dueDate = Date(),
             frequency = "Monthly"
         )
 
