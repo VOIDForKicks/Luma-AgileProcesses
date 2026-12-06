@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.atan2
 
@@ -56,6 +57,30 @@ fun InsightsScreen(
 
     var aiInsight by remember(viewModel.geminiAnalysisText) {
         mutableStateOf(viewModel.generateAiSpendingInsights())
+    }
+
+    val currentMonthName = viewModel.currentMonthNames.getOrElse((viewModel.selectedMonth - 1).coerceIn(0, 11)) { "Jun" }
+
+    val calendarWeeks = remember(viewModel.selectedMonth, viewModel.selectedYear) {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.YEAR, viewModel.selectedYear)
+        cal.set(Calendar.MONTH, viewModel.selectedMonth - 1)
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+
+        val maxDays = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1
+
+        val daysList = mutableListOf<String>()
+        for (i in 0 until firstDayOfWeek) {
+            daysList.add("")
+        }
+        for (day in 1..maxDays) {
+            daysList.add(day.toString())
+        }
+        while (daysList.size % 7 != 0) {
+            daysList.add("")
+        }
+        daysList.chunked(7)
     }
 
     // Colors palette for categories
@@ -155,7 +180,7 @@ fun InsightsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = {}) {
+                        IconButton(onClick = { viewModel.previousMonth() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
                                 contentDescription = "Previous Month",
@@ -169,7 +194,7 @@ fun InsightsScreen(
                                 color = textSecondary.copy(alpha = 0.15f),
                                 modifier = Modifier.padding(2.dp)
                             ) {
-                                Text(text = "Oct ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                Text(text = "$currentMonthName ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                             }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
@@ -180,7 +205,7 @@ fun InsightsScreen(
                             }
                         }
 
-                        IconButton(onClick = {}) {
+                        IconButton(onClick = { viewModel.nextMonth() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                 contentDescription = "Next Month",
@@ -201,14 +226,6 @@ fun InsightsScreen(
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    val calendarWeeks = listOf(
-                        listOf("", "1", "2", "3", "4", "5", "6"),
-                        listOf("7", "8", "9", "10", "11", "12", "13"),
-                        listOf("14", "15", "16", "17", "18", "19", "20"),
-                        listOf("21", "22", "23", "24", "25", "26", "27"),
-                        listOf("28", "29", "30", "31", "", "", "")
-                    )
 
                     calendarWeeks.forEach { week ->
                         Row(

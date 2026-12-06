@@ -9,19 +9,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.example.luma_project.data.Account
 import com.example.luma_project.data.AccountTypeOptions
 import com.example.luma_project.data.Recurring
-import java.util.Date
+import java.sql.Date
 import java.util.Calendar
 import java.util.UUID
 
@@ -48,6 +41,9 @@ fun TransactionsInfoScreen(
     onBackClick: () -> Unit = {},
     onSaveClick: (String, String, String) -> Unit = { _, _, _ -> }
 ) {
+    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    val todayCal = remember { Calendar.getInstance() }
+
     var type by remember(initialType) { mutableStateOf(initialType) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -58,9 +54,9 @@ fun TransactionsInfoScreen(
     var selectedAccountName by remember { mutableStateOf(defaultAcc?.aName ?: "Main Account") }
     var selectedAccountType by remember { mutableStateOf(defaultAcc?.aType ?: "Checking") }
 
-    var selectedDay by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
-    var selectedMonthStr by remember { mutableStateOf("Oct") }
-    var dateStr by remember { mutableStateOf("Oct ${"%02d".format(selectedDay)}, 2025") }
+    var selectedDay by remember { mutableStateOf(todayCal.get(Calendar.DAY_OF_MONTH)) }
+    var selectedMonthStr by remember { mutableStateOf(months[todayCal.get(Calendar.MONTH)]) }
+    var dateStr by remember { mutableStateOf("$selectedMonthStr ${"%02d".format(selectedDay)}, ${todayCal.get(Calendar.YEAR)}") }
 
     // Repeating options
     var isRepeating by remember { mutableStateOf(false) }
@@ -73,8 +69,6 @@ fun TransactionsInfoScreen(
 
     val context = LocalContext.current
 
-    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
     // Determine subtypes based on account type
     val categorySubtypes = remember(selectedAccountType) {
         when {
@@ -85,7 +79,7 @@ fun TransactionsInfoScreen(
     }
 
     Scaffold(
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             Button(
                 onClick = {
@@ -141,7 +135,8 @@ fun TransactionsInfoScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
-                        tint = RowIconColor
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(36.dp),
                     )
                 }
             }
@@ -200,15 +195,15 @@ fun TransactionsInfoScreen(
                 modifier = Modifier.fillMaxWidth(0.85f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OptionRow("Account", selectedAccountName, icon = Icons.Outlined.AccountBalanceWallet) {
+                OptionRow("Account", selectedAccountName) {
                     showAccountPicker = true
                 }
 
-                OptionRow("Category", category, icon = Icons.Outlined.Category) {
+                OptionRow("Category", category) {
                     showCategoryPicker = true
                 }
 
-                OptionRow("Date", dateStr, icon = Icons.Outlined.CalendarToday) {
+                OptionRow("Date", dateStr) {
                     val cal = Calendar.getInstance()
                     DatePickerDialog(
                         context,
@@ -221,12 +216,12 @@ fun TransactionsInfoScreen(
                         cal.get(Calendar.MONTH),
                         cal.get(Calendar.DAY_OF_MONTH)
                     ).apply {
-                        datePicker.minDate = Calendar.getInstance().apply { set(2025, 8, 1) }.timeInMillis
+                        datePicker.minDate = Calendar.getInstance().apply { set(2025, 0, 1) }.timeInMillis
                         datePicker.maxDate = System.currentTimeMillis()
                     }.show()
                 }
 
-                OptionRow("Repeating", if (isRepeating) "Yes" else "No", icon = Icons.Outlined.Repeat) {
+                OptionRow("Repeating", if (isRepeating) "Yes" else "No") {
                     isRepeating = !isRepeating
                 }
 
@@ -235,13 +230,13 @@ fun TransactionsInfoScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Repeating Details", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Repeating Details", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             Spacer(Modifier.height(8.dp))
-                            OptionRow("Frequency", frequency, icon = Icons.Outlined.Update) {
+                            OptionRow("Frequency", frequency) {
                                 showFrequencyPicker = true
                             }
                         }
@@ -253,7 +248,7 @@ fun TransactionsInfoScreen(
 
             // Notes
             Column(modifier = Modifier.fillMaxWidth(0.85f)) {
-                Text(text = "Notes:", fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+                Text(text = "Notes:", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -369,7 +364,7 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (label == "Income") Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
+                imageVector = Icons.Outlined.StarBorder,
                 contentDescription = null,
                 tint = if (selected) Color.White else ChipUnselectedText,
                 modifier = Modifier.size(18.dp),
@@ -389,7 +384,6 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun OptionRow(
     label: String,
     value: String = "Select",
-    icon: ImageVector = Icons.Outlined.Category,
     onClick: () -> Unit,
 ) {
     Row(
@@ -400,7 +394,7 @@ private fun OptionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = icon,
+            imageVector = Icons.Outlined.StarBorder,
             contentDescription = null,
             tint = RowIconColor,
             modifier = Modifier.size(22.dp),
@@ -408,6 +402,7 @@ private fun OptionRow(
         Text(
             text = label,
             fontSize = 16.sp,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier
                 .weight(1f)
                 .padding(start = 16.dp),

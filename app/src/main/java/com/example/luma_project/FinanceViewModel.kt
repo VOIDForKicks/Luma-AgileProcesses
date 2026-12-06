@@ -34,13 +34,16 @@ data class AiSpendingInsight(
 )
 
 class FinanceViewModel : ViewModel() {
+    private val today = Calendar.getInstance()
+    val currentMonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
     val profileCreationYear = 2025
-    val profileCreationMonth = 9 // September
+    val profileCreationMonth = 1
     val profileCreationDay = 1
 
-    var selectedYear by mutableStateOf(2025)
-    var selectedMonth by mutableStateOf(10) // October
-    var selectedDay by mutableStateOf(24)
+    var selectedYear by mutableStateOf(today.get(Calendar.YEAR))
+    var selectedMonth by mutableStateOf(today.get(Calendar.MONTH) + 1) // 1-based (1 = Jan, 12 = Dec)
+    var selectedDay by mutableStateOf(today.get(Calendar.DAY_OF_MONTH))
 
     var isGeminiLoading by mutableStateOf(false)
     var geminiAnalysisText by mutableStateOf<String?>(null)
@@ -166,7 +169,7 @@ class FinanceViewModel : ViewModel() {
         amount: Double,
         isExpense: Boolean,
         day: Int,
-        month: String = "Oct",
+        month: String = currentMonthNames[today.get(Calendar.MONTH)],
         recurring: Recurring? = null
     ) {
         var currentAccounts = user.accounts
@@ -247,14 +250,26 @@ class FinanceViewModel : ViewModel() {
     }
 
     fun selectDate(day: Int, month: Int, year: Int) {
-        val calendarSelected = Calendar.getInstance().apply { set(year, month - 1, day) }
-        val calendarMin = Calendar.getInstance().apply { set(profileCreationYear, profileCreationMonth - 1, profileCreationDay) }
-        val calendarMax = Calendar.getInstance()
+        selectedDay = day
+        selectedMonth = month
+        selectedYear = year
+    }
 
-        if (!calendarSelected.before(calendarMin) && !calendarSelected.after(calendarMax)) {
-            selectedDay = day
-            selectedMonth = month
-            selectedYear = year
+    fun previousMonth() {
+        if (selectedMonth > 1) {
+            selectedMonth -= 1
+        } else {
+            selectedMonth = 12
+            selectedYear -= 1
+        }
+    }
+
+    fun nextMonth() {
+        if (selectedMonth < 12) {
+            selectedMonth += 1
+        } else {
+            selectedMonth = 1
+            selectedYear += 1
         }
     }
 
