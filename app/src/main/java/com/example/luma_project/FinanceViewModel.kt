@@ -83,6 +83,25 @@ class FinanceViewModel : ViewModel() {
         )
     )
 
+    fun registerUser(userId: String, name: String, email: String) {
+        val activeUid = userId.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (activeUid.isBlank()) return
+
+        val defaultName = name.ifBlank {
+            if (email.contains("@")) email.substringBefore("@").replaceFirstChar { it.uppercase() } else "Luma User"
+        }
+        val newUser = User(
+            UserID = activeUid,
+            uName = defaultName,
+            email = email,
+            password = "",
+            phoneNumber = "",
+            accounts = listOf(defaultMainAccount)
+        )
+        user = newUser
+        syncUserToFirebase(newUser)
+    }
+
     fun loadUserData(userId: String, fallbackEmail: String = "", fallbackName: String = "") {
         val activeUid = userId.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (activeUid.isBlank()) return
@@ -93,7 +112,7 @@ class FinanceViewModel : ViewModel() {
                 val cloudUser = firebaseRepo.fetchUserFromFirestore(activeUid)
                     ?: firebaseRepo.fetchUserFromRealtimeDatabase(activeUid)
 
-                if (cloudUser != null) {
+                if (cloudUser != null && cloudUser.accounts.isNotEmpty()) {
                     val resolvedName = cloudUser.uName.ifBlank {
                         fallbackName.ifBlank {
                             if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@").replaceFirstChar { it.uppercase() } else "Luma User"
@@ -115,7 +134,7 @@ class FinanceViewModel : ViewModel() {
                         email = fallbackEmail,
                         password = "",
                         phoneNumber = "",
-                        accounts = listOf(defaultMainAccount)
+                        accounts = cloudUser?.accounts?.ifEmpty { listOf(defaultMainAccount) } ?: listOf(defaultMainAccount)
                     )
                     user = newUser
                     firebaseRepo.pushUserToFirestore(newUser)

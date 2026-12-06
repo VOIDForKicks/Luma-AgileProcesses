@@ -101,10 +101,10 @@ class MainActivity : ComponentActivity() {
                                         if (authTask.isSuccessful) {
                                             val signedInUser = auth.currentUser
                                             if (signedInUser != null) {
-                                                viewModel.loadUserData(
+                                                viewModel.registerUser(
                                                     userId = signedInUser.uid,
-                                                    fallbackEmail = signedInUser.email ?: "",
-                                                    fallbackName = signedInUser.displayName ?: ""
+                                                    name = signedInUser.displayName ?: "",
+                                                    email = signedInUser.email ?: ""
                                                 )
                                             }
                                             Toast.makeText(context, "Google Sign-In successful!", Toast.LENGTH_SHORT).show()
@@ -167,10 +167,10 @@ class MainActivity : ComponentActivity() {
                                             createdUser?.updateProfile(profileUpdates)
 
                                             if (createdUser != null) {
-                                                viewModel.loadUserData(
+                                                viewModel.registerUser(
                                                     userId = createdUser.uid,
-                                                    fallbackEmail = email.trim(),
-                                                    fallbackName = fullName
+                                                    name = fullName,
+                                                    email = email.trim()
                                                 )
                                             }
 
