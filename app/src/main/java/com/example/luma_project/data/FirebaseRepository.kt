@@ -33,30 +33,36 @@ class FirebaseRepository {
     }
 
     suspend fun testFirestoreConnection(): String = withContext(Dispatchers.IO) {
+        val authUser = FirebaseAuth.getInstance().currentUser
+        val uid = authUser?.uid ?: "connection_test"
+
         return@withContext try {
             val testData = mapOf(
-                "test" to true,
+                "userID" to uid,
+                "uName" to (authUser?.displayName ?: "Test User"),
+                "email" to (authUser?.email ?: "test@example.com"),
                 "timestamp" to System.currentTimeMillis(),
                 "message" to "Luma Firestore test connection"
             )
             val result = withTimeoutOrNull(10000) {
-                firestoreDb?.collection("users")?.document("connection_test")?.set(testData)?.await()
+                firestoreDb?.collection("users")?.document(uid)?.set(testData)?.await()
                 true
             }
             if (result == true) {
                 Log.d(tag, "Firestore test connection successful!")
-                "SUCCESS: Firestore is connected and collection 'users' was created!"
+                "SUCCESS: Document created in collection 'users' for UID: $uid"
             } else {
-                "ERROR: Firestore connection timed out after 10s. Check internet & rules."
+                "ERROR: Connection timed out. Make sure 'users' collection exists & security rules permit writes."
             }
         } catch (e: Exception) {
             Log.e(tag, "Firestore test connection error: ${e.message}", e)
-            "ERROR: Firestore write failed: ${e.message}"
+            "ERROR: Firestore write failed: ${e.localizedMessage}"
         }
     }
 
     suspend fun pushUserToFirestore(user: User): Boolean = withContext(Dispatchers.IO) {
-        val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        val authUser = FirebaseAuth.getInstance().currentUser
+        val uid = user.UserID.ifBlank { authUser?.uid ?: "" }
         if (uid.isBlank()) {
             Log.w(tag, "pushUserToFirestore skipped: UserID is blank")
             return@withContext false
@@ -82,7 +88,8 @@ class FirebaseRepository {
     }
 
     suspend fun pushUserToRealtimeDatabase(user: User): Boolean = withContext(Dispatchers.IO) {
-        val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        val authUser = FirebaseAuth.getInstance().currentUser
+        val uid = user.UserID.ifBlank { authUser?.uid ?: "" }
         if (uid.isBlank()) {
             Log.w(tag, "pushUserToRealtimeDatabase skipped: UserID is blank")
             return@withContext false
