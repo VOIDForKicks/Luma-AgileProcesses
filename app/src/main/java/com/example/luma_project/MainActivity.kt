@@ -359,11 +359,6 @@ class MainActivity : ComponentActivity() {
                                     userEmail = profileEmail,
                                     isDarkMode = viewModel.isDarkMode,
                                     onToggleDarkMode = { viewModel.toggleDarkMode() },
-                                    onTestSync = {
-                                        viewModel.testFirestoreSync { resultMessage ->
-                                            Toast.makeText(this@MainActivity, resultMessage, Toast.LENGTH_LONG).show()
-                                        }
-                                    },
                                     onUpdateUserInfo = { newName, newEmail ->
                                         viewModel.user = viewModel.user.copy(uName = newName, email = newEmail)
                                         val req = UserProfileChangeRequest.Builder()

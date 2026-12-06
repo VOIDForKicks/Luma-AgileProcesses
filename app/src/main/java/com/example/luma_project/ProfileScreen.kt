@@ -24,7 +24,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
@@ -78,7 +77,6 @@ fun ProfileScreen(
     userEmail: String = "user@example.com",
     isDarkMode: Boolean = false,
     onToggleDarkMode: () -> Unit = {},
-    onTestSync: (() -> Unit)? = null,
     onUpdateUserInfo: (String, String) -> Unit = { _, _ -> },
     onSignOut: () -> Unit = {},
     onBackClick: () -> Unit = {},
@@ -177,15 +175,6 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (onTestSync != null) {
-                    ProfileOptionCard(
-                        icon = Icons.Outlined.CloudSync,
-                        title = "Test Firebase Sync",
-                        subtitle = "Write test document & verify Firestore connection",
-                        onClick = onTestSync
-                    )
-                }
-
                 ProfileOptionCard(
                     icon = Icons.Outlined.DarkMode,
                     title = "Dark Theme",
