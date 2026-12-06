@@ -392,37 +392,6 @@ fun InsightsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // AI Re-Analyze Button
-            Button(
-                onClick = {
-                    viewModel.analyzeSpendingWithGemini()
-                    aiInsight = viewModel.generateAiSpendingInsights()
-                },
-                enabled = !viewModel.isGeminiLoading,
-                colors = ButtonDefaults.buttonColors(containerColor = primaryPurple),
-                shape = RoundedCornerShape(50.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = if (viewModel.isGeminiLoading) "Analyzing with Gemini..." else "Ask Gemini AI",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
 
             // Income and Expenses Access Buttons
             Row(

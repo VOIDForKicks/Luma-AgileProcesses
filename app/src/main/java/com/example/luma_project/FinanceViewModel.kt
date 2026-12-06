@@ -113,27 +113,6 @@ class FinanceViewModel : ViewModel() {
         }
     }
 
-    fun syncUserToFirebase(updatedUser: User = user) {
-        val activeUid = updatedUser.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
-        if (activeUid.isBlank()) return
-
-        val targetUser = updatedUser.copy(UserID = activeUid)
-        user = targetUser
-
-        isSyncingData = true
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                firebaseRepo.pushUserToFirestore(targetUser)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                withContext(Dispatchers.Main) {
-                    isSyncingData = false
-                }
-            }
-        }
-    }
-
     fun registerUser(userId: String, name: String, email: String) {
         val activeUid = userId.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (activeUid.isBlank()) return
@@ -193,6 +172,27 @@ class FinanceViewModel : ViewModel() {
                         }
                     }
                 }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSyncingData = false
+                }
+            }
+        }
+    }
+
+    fun syncUserToFirebase(updatedUser: User = user) {
+        val activeUid = updatedUser.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (activeUid.isBlank()) return
+
+        val targetUser = updatedUser.copy(UserID = activeUid)
+        user = targetUser
+
+        isSyncingData = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                firebaseRepo.pushUserToFirestore(targetUser)
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -364,6 +364,96 @@ class FinanceViewModel : ViewModel() {
                     Expenditure = newExpenditure,
                     Balance = newBalance
                 )
+            } else {
+                acc
+            }
+        }
+        user = user.copy(UserID = activeUid, accounts = updatedAccounts)
+        syncUserToFirebase(user)
+    }
+
+    fun updateTransaction(
+        accountID: String,
+        transactionID: String,
+        newTitle: String,
+        newCategory: String,
+        newAmount: Double,
+        newIsExpense: Boolean,
+        newDay: Int,
+        newMonth: String
+    ) {
+        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        val updatedAccounts = user.accounts.map { acc ->
+            if (acc.AccountID == accountID) {
+                val oldTx = acc.transactions.find { it.transactionID == transactionID }
+                if (oldTx != null) {
+                    val oldEffectiveAmount = oldTx.amount
+                    val oldAbsAmount = abs(oldTx.amount)
+                    val oldBalanceAdjustment = -oldEffectiveAmount
+                    val oldIncomeAdjustment = if (!oldTx.isExpense) -oldAbsAmount else 0.0
+                    val oldExpAdjustment = if (oldTx.isExpense) -oldAbsAmount else 0.0
+
+                    val finalAmount = if (newIsExpense) -abs(newAmount) else abs(newAmount)
+                    val absAmount = abs(newAmount)
+
+                    val newBalance = acc.Balance + oldBalanceAdjustment + finalAmount
+                    val newIncome = acc.Income + oldIncomeAdjustment + if (!newIsExpense) absAmount else 0.0
+                    val newExpenditure = acc.Expenditure + oldExpAdjustment + if (newIsExpense) absAmount else 0.0
+
+                    val updatedTxList = acc.transactions.map { tx ->
+                        if (tx.transactionID == transactionID) {
+                            tx.copy(
+                                title = newTitle.ifBlank { tx.title },
+                                catagory = newCategory.ifBlank { tx.catagory },
+                                amount = finalAmount,
+                                isExpense = newIsExpense,
+                                day = newDay,
+                                month = newMonth
+                            )
+                        } else {
+                            tx
+                        }
+                    }
+
+                    acc.copy(
+                        Balance = newBalance,
+                        Income = newIncome,
+                        Expenditure = newExpenditure,
+                        transactions = updatedTxList
+                    )
+                } else {
+                    acc
+                }
+            } else {
+                acc
+            }
+        }
+        user = user.copy(UserID = activeUid, accounts = updatedAccounts)
+        syncUserToFirebase(user)
+    }
+
+    fun deleteTransaction(accountID: String, transactionID: String) {
+        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        val updatedAccounts = user.accounts.map { acc ->
+            if (acc.AccountID == accountID) {
+                val txToRemove = acc.transactions.find { it.transactionID == transactionID }
+                if (txToRemove != null) {
+                    val effectiveAmount = txToRemove.amount
+                    val absAmount = abs(txToRemove.amount)
+                    val newBalance = acc.Balance - effectiveAmount
+                    val newIncome = if (!txToRemove.isExpense) acc.Income - absAmount else acc.Income
+                    val newExpenditure = if (txToRemove.isExpense) acc.Expenditure - absAmount else acc.Expenditure
+                    val filteredTransactions = acc.transactions.filter { it.transactionID != transactionID }
+
+                    acc.copy(
+                        Balance = newBalance,
+                        Income = newIncome,
+                        Expenditure = newExpenditure,
+                        transactions = filteredTransactions
+                    )
+                } else {
+                    acc
+                }
             } else {
                 acc
             }
@@ -557,7 +647,7 @@ class FinanceViewModel : ViewModel() {
             }
         } else {
             summaryTitle = "Budget Alert: High Expenses"
-            summaryText = geminiAnalysisText ?: "Expenses exceed income by €${String.format(Locale.US, "%.2f", abs(netBalance))}. Primaryदरপ্রdivider: ${topCategory?.categoryName ?: "General"}"
+            summaryText = geminiAnalysisText ?: "Expenses exceed income by €${String.format(Locale.US, "%.2f", abs(netBalance))}. Primary driver: ${topCategory?.categoryName ?: "General"}"
         }
 
         if (topCategory != null && topCategory.percentageOfTotal > 0.35f) {
