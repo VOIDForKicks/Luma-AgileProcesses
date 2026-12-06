@@ -24,7 +24,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
@@ -152,7 +151,7 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = userName.ifBlank { "Luma User" },
+                text = userName,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
@@ -161,7 +160,7 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = userEmail.ifBlank { "Not logged in" },
+                text = userEmail,
                 fontSize = 14.sp,
                 color = TextGrey
             )
@@ -173,13 +172,6 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ProfileOptionCard(
-                    icon = Icons.Outlined.CloudDone,
-                    title = "Firebase Cloud Sync",
-                    subtitle = "Data synced across devices",
-                    onClick = {}
-                )
-
                 ProfileOptionCard(
                     icon = Icons.Outlined.Person,
                     title = "Account Details",
@@ -213,16 +205,6 @@ fun ProfileScreen(
                     title = "Help & Support",
                     subtitle = "FAQs and support assistance",
                     onClick = { showHelpDialog = true }
-                )
-
-                // Log Out Button Card
-                ProfileOptionCard(
-                    icon = Icons.AutoMirrored.Outlined.ExitToApp,
-                    title = "Log Out",
-                    subtitle = "Sign out of your account",
-                    tintColor = Color(0xFFC62828),
-                    titleColor = Color(0xFFC62828),
-                    onClick = onLogout
                 )
             }
 
@@ -475,13 +457,13 @@ private fun ProfileOptionCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(tintColor.copy(alpha = 0.15f), CircleShape),
+                    .background(AvatarBg, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = tintColor,
+                    tint = PurpleAccent,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -495,7 +477,7 @@ private fun ProfileOptionCard(
                     text = title,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = titleColor
+                    color = TextPrimary
                 )
                 Text(
                     text = subtitle,
