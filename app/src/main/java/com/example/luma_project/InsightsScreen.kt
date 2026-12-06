@@ -44,6 +44,7 @@ data class PieSliceData(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InsightsScreen(
+
     viewModel: FinanceViewModel,
     onNavigateToIncome: () -> Unit = {},
     onNavigateToExpenses: () -> Unit = {},
@@ -57,6 +58,12 @@ fun InsightsScreen(
 
     var aiInsight by remember(viewModel.geminiAnalysisText) {
         mutableStateOf(viewModel.generateAiSpendingInsights())
+    }
+
+    var insightText: String? by remember{mutableStateOf("Loading...")}
+
+    LaunchedEffect(Unit) {
+        insightText = AIInsights.genInsights(true)
     }
 
     val currentMonthName = viewModel.currentMonthNames.getOrElse((viewModel.selectedMonth - 1).coerceIn(0, 11)) { "Jun" }
@@ -370,36 +377,16 @@ fun InsightsScreen(
                             )
                         }
                     } else {
-                        Text(
-                            text = aiInsight.summaryText,
-                            fontSize = 14.sp,
-                            color = textPrimary,
-                            lineHeight = 20.sp
-                        )
-                    }
-
-                    if (aiInsight.tips.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = "AI Smart Tips",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textPrimary
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        aiInsight.tips.forEach { tip ->
-                            Row(
-                                modifier = Modifier.padding(vertical = 3.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Text(text = "• ", color = primaryPurple, fontWeight = FontWeight.Bold)
-                                Text(text = tip, fontSize = 13.sp, color = textSecondary, lineHeight = 18.sp)
-                            }
+                        insightText?.let {
+                            Text(
+                                text = it,
+                                fontSize = 14.sp,
+                                color = textPrimary,
+                                lineHeight = 20.sp
+                            )
                         }
                     }
+
                 }
             }
 
