@@ -1,6 +1,7 @@
 package com.example.luma_project
 
 import android.app.DatePickerDialog
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,7 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowCircleLeft
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,24 +36,29 @@ private val RowIconColor = Color(0xFF49454F)
 
 @Composable
 fun TransactionsInfoScreen(
+    initialType: String = "Expense",
     accounts: List<Account> = emptyList(),
     onSaveTransaction: (String, String, String, Double, Boolean, Int, String, Recurring?) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onBackClick: () -> Unit = {},
     onSaveClick: (String, String, String) -> Unit = { _, _, _ -> }
 ) {
-    var type by remember { mutableStateOf("Income") } // Income first by default
+    val context = LocalContext.current
+    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    val todayCal = remember { Calendar.getInstance() }
+
+    var type by remember(initialType) { mutableStateOf(initialType) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("General") }
 
     val defaultAcc = accounts.firstOrNull()
-    var selectedAccountId by remember { mutableStateOf(defaultAcc?.AccountID ?: "") }
-    var selectedAccountName by remember { mutableStateOf(defaultAcc?.aName ?: "Select Account") }
-    var selectedAccountType by remember { mutableStateOf(defaultAcc?.aType ?: "Checking") }
+    var selectedAccountId by remember(accounts) { mutableStateOf(defaultAcc?.AccountID ?: "") }
+    var selectedAccountName by remember(accounts) { mutableStateOf(defaultAcc?.aName ?: "Main Account") }
+    var selectedAccountType by remember(accounts) { mutableStateOf(defaultAcc?.aType ?: "Checking") }
 
-    var selectedDay by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
-    var selectedMonthStr by remember { mutableStateOf("Oct") }
-    var dateStr by remember { mutableStateOf("Oct ${"%02d".format(selectedDay)}, 2025") }
+    var selectedDay by remember { mutableStateOf(todayCal.get(Calendar.DAY_OF_MONTH)) }
+    var selectedMonthStr by remember { mutableStateOf(months[todayCal.get(Calendar.MONTH)]) }
+    var dateStr by remember { mutableStateOf("$selectedMonthStr ${"%02d".format(selectedDay)}, ${todayCal.get(Calendar.YEAR)}") }
 
     // Repeating options
     var isRepeating by remember { mutableStateOf(false) }
@@ -63,10 +69,6 @@ fun TransactionsInfoScreen(
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showFrequencyPicker by remember { mutableStateOf(false) }
 
-    val context = LocalContext.current
-
-    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
     // Determine subtypes based on account type
     val categorySubtypes = remember(selectedAccountType) {
         when {
@@ -76,15 +78,19 @@ fun TransactionsInfoScreen(
         }
     }
 
-
     Scaffold(
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             Button(
                 onClick = {
-                    val amt = amount.toDoubleOrNull() ?: 0.0
-                    val isExp = type == "Expense"
-                    if (amt > 0.0 && selectedAccountId.isNotEmpty()) {
+                    val cleanAmtStr = amount.replace("€", "").replace("$", "").replace("£", "").replace(",", ".").trim()
+                    val amt = cleanAmtStr.toDoubleOrNull() ?: 0.0
+                    val isExp = (type == "Expense")
+                    val targetAccId = selectedAccountId.ifEmpty { accounts.firstOrNull()?.AccountID ?: "acc_main_default" }
+
+                    if (amt <= 0.0) {
+                        Toast.makeText(context, "Please enter a valid amount greater than 0", Toast.LENGTH_SHORT).show()
+                    } else {
                         val recurringObj = if (isRepeating) {
                             Recurring(
                                 recurringID = UUID.randomUUID().toString(),
@@ -97,8 +103,8 @@ fun TransactionsInfoScreen(
                         }
 
                         onSaveTransaction(
-                            selectedAccountId,
-                            if (title.isBlank()) category else title,
+                            targetAccId,
+                            title.ifBlank { category },
                             category,
                             amt,
                             isExp,
@@ -106,6 +112,7 @@ fun TransactionsInfoScreen(
                             selectedMonthStr,
                             recurringObj
                         )
+                        Toast.makeText(context, "Transaction saved successfully!", Toast.LENGTH_SHORT).show()
                         onBackClick()
                     }
                 },
@@ -130,19 +137,20 @@ fun TransactionsInfoScreen(
             Row(modifier = Modifier.fillMaxWidth()) {
                 IconButton(onClick = onBackClick) {
                     Icon(
-                        imageVector = Icons.Outlined.ArrowCircleLeft,
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(36.dp),
                     )
                 }
             }
 
-            // Income / Expense selector (Income first)
+            // Expense / Income selector
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 4.dp),
             ) {
-                listOf("Income", "Expense").forEach { label ->
+                listOf("Expense", "Income").forEach { label ->
                     TypeChip(
                         label = label,
                         selected = type == label,
@@ -157,7 +165,7 @@ fun TransactionsInfoScreen(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                placeholder = { Text("Title (e.g. Salary)") },
+                placeholder = { Text("Title (e.g. Supermarket, Salary)") },
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -173,7 +181,7 @@ fun TransactionsInfoScreen(
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it },
-                placeholder = { Text("Value (Amount)") },
+                placeholder = { Text("Value (Amount €)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = RoundedCornerShape(8.dp),
@@ -186,7 +194,7 @@ fun TransactionsInfoScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            // Option rows (Account above Category)
+            // Option rows
             Column(
                 modifier = Modifier.fillMaxWidth(0.85f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -212,7 +220,7 @@ fun TransactionsInfoScreen(
                         cal.get(Calendar.MONTH),
                         cal.get(Calendar.DAY_OF_MONTH)
                     ).apply {
-                        datePicker.minDate = Calendar.getInstance().apply { set(2025, 8, 1) }.timeInMillis
+                        datePicker.minDate = Calendar.getInstance().apply { set(2025, 0, 1) }.timeInMillis
                         datePicker.maxDate = System.currentTimeMillis()
                     }.show()
                 }
@@ -226,11 +234,11 @@ fun TransactionsInfoScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Repeating Details", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Repeating Details", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             Spacer(Modifier.height(8.dp))
                             OptionRow("Frequency", frequency) {
                                 showFrequencyPicker = true
@@ -244,7 +252,7 @@ fun TransactionsInfoScreen(
 
             // Notes
             Column(modifier = Modifier.fillMaxWidth(0.85f)) {
-                Text(text = "Notes:", fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+                Text(text = "Notes:", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -270,7 +278,7 @@ fun TransactionsInfoScreen(
                 text = {
                     Column {
                         if (accounts.isEmpty()) {
-                            Text("No accounts available. Please create an account first.")
+                            Text("Using default Main Account")
                         } else {
                             accounts.forEach { acc ->
                                 TextButton(
@@ -294,7 +302,7 @@ fun TransactionsInfoScreen(
             )
         }
 
-        // Category Picker Dialog (using subtypes from account type)
+        // Category Picker Dialog
         if (showCategoryPicker) {
             AlertDialog(
                 onDismissRequest = { showCategoryPicker = false },
@@ -398,6 +406,7 @@ private fun OptionRow(
         Text(
             text = label,
             fontSize = 16.sp,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier
                 .weight(1f)
                 .padding(start = 16.dp),

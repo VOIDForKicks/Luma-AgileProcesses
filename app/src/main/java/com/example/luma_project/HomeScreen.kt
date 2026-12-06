@@ -14,17 +14,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -52,8 +56,8 @@ fun HomeScreen(
     onAddClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
 ) {
-    val black = Color(0xFF222222)
-    val grey = Color(0xFF888888)
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     val incomeStr = String.format(Locale.US, "€%,.2f", viewModel.totalIncome)
     val balanceStr = String.format(Locale.US, "€%,.2f", viewModel.netWorth)
@@ -69,20 +73,21 @@ fun HomeScreen(
                         text = "Luma",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = black
+                        color = textPrimary
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateToProfile) {
-                        Text(
-                            text = "☰",
-                            fontSize = 24.sp,
-                            color = black
+                        Icon(
+                            imageVector = Icons.Outlined.Person,
+                            contentDescription = "Profile",
+                            tint = textPrimary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
@@ -92,7 +97,7 @@ fun HomeScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddClick,
-                containerColor = Color(0xFF6750A4),
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White
             ) {
                 Icon(
@@ -101,13 +106,13 @@ fun HomeScreen(
                 )
             }
         },
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 .padding(horizontal = 19.dp)
                 .verticalScroll(rememberScrollState())
@@ -133,18 +138,20 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .heightIn(min = 140.dp)
                     .clickable { onNavigateToInsights() }
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(7.dp))
                     .border(
                         width = 1.dp,
-                        color = Color.LightGray.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                         shape = RoundedCornerShape(7.dp)
                     )
                     .padding(20.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = "✦",
-                    fontSize = 26.sp,
-                    color = Color(0xFF6750A4)
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(26.dp)
                 )
 
                 Spacer(modifier = Modifier.width(16.dp))
@@ -154,7 +161,7 @@ fun HomeScreen(
                         text = aiInsight.summaryTitle,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = black
+                        color = textPrimary
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -162,7 +169,7 @@ fun HomeScreen(
                     Text(
                         text = aiInsight.summaryText,
                         fontSize = 13.sp,
-                        color = grey,
+                        color = textSecondary,
                         lineHeight = 18.sp
                     )
                 }
@@ -181,15 +188,17 @@ fun HomeScreen(
 // Month so far chart card
 @Composable
 fun MonthSoFarChartCard(total: String, transactions: List<Transaction>) {
-    val black = Color(0xFF222222)
-    val grey = Color(0xFF888888)
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val barColor = MaterialTheme.colorScheme.primary
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(7.dp))
             .border(
                 width = 1.dp,
-                color = Color.LightGray.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                 shape = RoundedCornerShape(7.dp)
             )
             .padding(20.dp)
@@ -203,14 +212,14 @@ fun MonthSoFarChartCard(total: String, transactions: List<Transaction>) {
                 text = "Month so far",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = black
+                color = textPrimary
             )
 
             Text(
                 text = total,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = black
+                color = textPrimary
             )
         }
 
@@ -238,7 +247,7 @@ fun MonthSoFarChartCard(total: String, transactions: List<Transaction>) {
                     val top = size.height * (1f - value)
 
                     drawRect(
-                        color = Color(0xFF292929),
+                        color = barColor,
                         topLeft = Offset(left, top),
                         size = Size(barWidth, size.height - top)
                     )
@@ -256,7 +265,7 @@ fun MonthSoFarChartCard(total: String, transactions: List<Transaction>) {
                 Text(
                     text = day,
                     fontSize = 11.sp,
-                    color = grey
+                    color = textSecondary
                 )
             }
         }
@@ -272,14 +281,14 @@ fun SummaryItem(title: String, amount: String, onClick: () -> Unit = {}) {
         Text(
             text = title,
             fontSize = 12.sp,
-            color = Color.Gray
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Text(
             text = amount,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color.DarkGray
+            color = MaterialTheme.colorScheme.onBackground
         )
     }
 }

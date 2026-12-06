@@ -11,6 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.atan2
 
@@ -45,12 +51,36 @@ fun InsightsScreen(
     onBackClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {}
 ) {
-    val black = Color(0xFF222222)
-    val grey = Color(0xFF888888)
-    val primaryPurple = Color(0xFF6750A4)
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val primaryPurple = MaterialTheme.colorScheme.primary
 
     var aiInsight by remember(viewModel.geminiAnalysisText) {
         mutableStateOf(viewModel.generateAiSpendingInsights())
+    }
+
+    val currentMonthName = viewModel.currentMonthNames.getOrElse((viewModel.selectedMonth - 1).coerceIn(0, 11)) { "Jun" }
+
+    val calendarWeeks = remember(viewModel.selectedMonth, viewModel.selectedYear) {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.YEAR, viewModel.selectedYear)
+        cal.set(Calendar.MONTH, viewModel.selectedMonth - 1)
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+
+        val maxDays = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1
+
+        val daysList = mutableListOf<String>()
+        for (i in 0 until firstDayOfWeek) {
+            daysList.add("")
+        }
+        for (day in 1..maxDays) {
+            daysList.add(day.toString())
+        }
+        while (daysList.size % 7 != 0) {
+            daysList.add("")
+        }
+        daysList.chunked(7)
     }
 
     // Colors palette for categories
@@ -103,30 +133,30 @@ fun InsightsScreen(
                         text = "Insights & Breakdown",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = black
+                        color = textPrimary
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Text(
-                            text = "←",
-                            fontSize = 22.sp,
-                            color = black
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                            tint = textPrimary
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
         bottomBar = { AppBottomBar("insights", onNavigate) },
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
@@ -138,8 +168,8 @@ fun InsightsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Color.LightGray.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                    .border(1.dp, textSecondary.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(
@@ -150,26 +180,38 @@ fun InsightsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "<", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = black)
+                        IconButton(onClick = { viewModel.previousMonth() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                                contentDescription = "Previous Month",
+                                tint = textPrimary
+                            )
+                        }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFF5F5F5),
+                                color = textSecondary.copy(alpha = 0.15f),
                                 modifier = Modifier.padding(2.dp)
                             ) {
-                                Text(text = "Oct ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = black, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                Text(text = "$currentMonthName ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                             }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFF5F5F5),
+                                color = textSecondary.copy(alpha = 0.15f),
                                 modifier = Modifier.padding(2.dp)
                             ) {
-                                Text(text = "${viewModel.selectedYear} ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = black, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                Text(text = "${viewModel.selectedYear} ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                             }
                         }
 
-                        Text(text = ">", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = black)
+                        IconButton(onClick = { viewModel.nextMonth() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = "Next Month",
+                                tint = textPrimary
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -179,19 +221,11 @@ fun InsightsScreen(
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
                         listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa").forEach { day ->
-                            Text(text = day, fontSize = 12.sp, color = grey, fontWeight = FontWeight.Medium)
+                            Text(text = day, fontSize = 12.sp, color = textSecondary, fontWeight = FontWeight.Medium)
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    val calendarWeeks = listOf(
-                        listOf("", "1", "2", "3", "4", "5", "6"),
-                        listOf("7", "8", "9", "10", "11", "12", "13"),
-                        listOf("14", "15", "16", "17", "18", "19", "20"),
-                        listOf("21", "22", "23", "24", "25", "26", "27"),
-                        listOf("28", "29", "30", "31", "", "", "")
-                    )
 
                     calendarWeeks.forEach { week ->
                         Row(
@@ -209,7 +243,7 @@ fun InsightsScreen(
                                         modifier = Modifier
                                             .size(32.dp)
                                             .background(
-                                                color = if (isSelected) black else Color.Transparent,
+                                                color = if (isSelected) primaryPurple else Color.Transparent,
                                                 shape = RoundedCornerShape(8.dp)
                                             )
                                             .clickable {
@@ -221,7 +255,7 @@ fun InsightsScreen(
                                         Text(
                                             text = dayStr,
                                             fontSize = 13.sp,
-                                            color = if (isSelected) Color.White else black,
+                                            color = if (isSelected) Color.White else textPrimary,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                         )
                                     }
@@ -240,8 +274,8 @@ fun InsightsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Color.LightGray.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                    .border(1.dp, textSecondary.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(
@@ -254,7 +288,7 @@ fun InsightsScreen(
                         text = "Spending Breakdown",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = black,
+                        color = textPrimary,
                         modifier = Modifier.align(Alignment.Start)
                     )
 
@@ -274,8 +308,8 @@ fun InsightsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, primaryPurple.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFDF7FF)),
+                    .border(1.dp, primaryPurple.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(
@@ -287,19 +321,24 @@ fun InsightsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "✦", color = primaryPurple, fontSize = 22.sp)
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = primaryPurple,
+                                modifier = Modifier.size(22.dp)
+                            )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Gemini AI Insights",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = black
+                                color = textPrimary
                             )
                         }
 
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = primaryPurple.copy(alpha = 0.15f)
+                            color = primaryPurple.copy(alpha = 0.2f)
                         ) {
                             Text(
                                 text = "Savings: ${aiInsight.savingsRate.toInt()}%",
@@ -327,14 +366,14 @@ fun InsightsScreen(
                             Text(
                                 text = "Asking Gemini AI to analyze your spending...",
                                 fontSize = 13.sp,
-                                color = grey
+                                color = textSecondary
                             )
                         }
                     } else {
                         Text(
                             text = aiInsight.summaryText,
                             fontSize = 14.sp,
-                            color = black,
+                            color = textPrimary,
                             lineHeight = 20.sp
                         )
                     }
@@ -346,7 +385,7 @@ fun InsightsScreen(
                             text = "AI Smart Tips",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = black
+                            color = textPrimary
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -357,7 +396,7 @@ fun InsightsScreen(
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Text(text = "• ", color = primaryPurple, fontWeight = FontWeight.Bold)
-                                Text(text = tip, fontSize = 13.sp, color = grey, lineHeight = 18.sp)
+                                Text(text = tip, fontSize = 13.sp, color = textSecondary, lineHeight = 18.sp)
                             }
                         }
                     }
@@ -381,7 +420,12 @@ fun InsightsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(text = "✦", color = Color.White, fontSize = 16.sp)
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Text(
                         text = if (viewModel.isGeminiLoading) "Analyzing with Gemini..." else "Ask Gemini AI",
                         color = Color.White,
@@ -428,6 +472,8 @@ fun InteractiveDonutPieChart(
     totalExpenses: Double,
     onNavigateToExpenses: () -> Unit
 ) {
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
     var selectedSlice by remember(slices) { mutableStateOf<PieSliceData?>(slices.firstOrNull()) }
 
     if (slices.isEmpty()) {
@@ -439,7 +485,7 @@ fun InteractiveDonutPieChart(
         ) {
             Text(
                 text = "No expenses recorded to chart yet.",
-                color = Color.Gray,
+                color = textSecondary,
                 fontSize = 14.sp
             )
         }
@@ -512,21 +558,21 @@ fun InteractiveDonutPieChart(
                     text = activeSlice?.label ?: "Total",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF222222),
+                    color = textPrimary,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     text = String.format(Locale.US, "€%,.2f", activeSlice?.amount ?: totalExpenses),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = activeSlice?.color ?: Color(0xFF6750A4),
+                    color = activeSlice?.color ?: MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center
                 )
                 if (activeSlice != null) {
                     Text(
                         text = "${(activeSlice.percentage * 100).toInt()}% of total",
                         fontSize = 11.sp,
-                        color = Color(0xFF888888),
+                        color = textSecondary,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -550,7 +596,7 @@ fun InteractiveDonutPieChart(
                         Surface(
                             onClick = { selectedSlice = slice },
                             shape = RoundedCornerShape(20.dp),
-                            color = if (isSelected) slice.color.copy(alpha = 0.15f) else Color(0xFFF5F5F5),
+                            color = if (isSelected) slice.color.copy(alpha = 0.2f) else textSecondary.copy(alpha = 0.1f),
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 0.dp,
                                 color = if (isSelected) slice.color else Color.Transparent
@@ -571,13 +617,13 @@ fun InteractiveDonutPieChart(
                                     text = slice.label,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = Color(0xFF222222)
+                                    color = textPrimary
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "${(slice.percentage * 100).toInt()}%",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF888888)
+                                    color = textSecondary
                                 )
                             }
                         }

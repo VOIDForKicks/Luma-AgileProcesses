@@ -1,6 +1,6 @@
 package com.example.luma_project.data
 
-import java.sql.Date
+import java.util.Date
 
 data class Recurring(
     val recurringID: String = "",

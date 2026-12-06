@@ -1,79 +1,88 @@
 package com.example.luma_project
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 
 private data class BottomNavItem(
     val label: String,
-    val route: String?,                 // null = screen not built yet
-    val icon: @Composable () -> Unit,   // drawn in the tab's current tint
+    val route: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
 )
 
 private val bottomNavItems = listOf(
-    BottomNavItem("Home", "home") { Icon(Icons.Filled.Home, contentDescription = "Home") },
-    BottomNavItem("Insights", "insights") { InsightsRingIcon() },
-    BottomNavItem("Activity", "transactions") { Icon(Icons.Outlined.SwapHoriz, contentDescription = "Activity") },
-    BottomNavItem("Accounts", "accounts") { Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = "Accounts") },
+    BottomNavItem(
+        label = "Home",
+        route = "home",
+        selectedIcon = Icons.Filled.Home,
+        unselectedIcon = Icons.Outlined.Home
+    ),
+    BottomNavItem(
+        label = "Insights",
+        route = "insights",
+        selectedIcon = Icons.Filled.Analytics,
+        unselectedIcon = Icons.Outlined.Analytics
+    ),
+    BottomNavItem(
+        label = "Activity",
+        route = "transactions",
+        selectedIcon = Icons.Filled.Receipt,
+        unselectedIcon = Icons.Outlined.Receipt
+    ),
+    BottomNavItem(
+        label = "Accounts",
+        route = "accounts",
+        selectedIcon = Icons.Filled.AccountBalanceWallet,
+        unselectedIcon = Icons.Outlined.AccountBalanceWallet
+    ),
 )
 
-/**
- * A ring with a small gap, like the Insights icon in the reference.
- * It picks up the tab's tint automatically (selected vs unselected).
- */
-@Composable
-private fun InsightsRingIcon() {
-    val tint = LocalContentColor.current
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val stroke = 3.dp.toPx()
-        val inset = stroke / 2
-        drawArc(
-            color = tint,
-            startAngle = -60f,          // gap sits at the upper right
-            sweepAngle = 300f,
-            useCenter = false,
-            topLeft = Offset(inset, inset),
-            size = Size(size.width - stroke, size.height - stroke),
-            style = Stroke(width = stroke, cap = StrokeCap.Round),
-        )
-    }
-}
-
-/**
- * Shared bottom bar. [currentScreen] decides which tab is highlighted,
- * [onNavigate] is called with the route of the tapped tab.
- */
 @Composable
 fun AppBottomBar(
     currentScreen: String,
     onNavigate: (String) -> Unit,
 ) {
-    NavigationBar(containerColor = Color.White) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         bottomNavItems.forEach { item ->
+            val selected = item.route == currentScreen
             NavigationBarItem(
-                selected = item.route == currentScreen,
-                onClick = { item.route?.let(onNavigate) },
-                icon = item.icon,
+                selected = selected,
+                onClick = { onNavigate(item.route) },
+                icon = {
+                    Icon(
+                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                        contentDescription = item.label
+                    )
+                },
+                label = {
+                    Text(
+                        text = item.label,
+                        fontSize = 11.sp
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.Black,
-                    unselectedIconColor = Color.Gray,
-                    indicatorColor = Color.Transparent,
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                 ),
             )
         }
