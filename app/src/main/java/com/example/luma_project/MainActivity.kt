@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
                                             if (signedInUser != null) {
                                                 viewModel.registerUser(
                                                     userId = signedInUser.uid,
-                                                    name = signedInUser.displayName ?: "",
+                                                    name = signedInUser.displayName ?: signedInUser.email?.substringBefore("@") ?: "Google User",
                                                     email = signedInUser.email ?: ""
                                                 )
                                             }
@@ -115,13 +115,11 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                             } else {
-                                Toast.makeText(context, "Google Sign-In completed", Toast.LENGTH_SHORT).show()
-                                currentScreen = "home"
+                                Toast.makeText(context, "Google ID token is null", Toast.LENGTH_LONG).show()
                             }
                         } catch (e: ApiException) {
-                            // Fallback / demo sign-in
-                            Toast.makeText(context, "Signed in with Google", Toast.LENGTH_SHORT).show()
-                            currentScreen = "home"
+                            isLoading = false
+                            Toast.makeText(context, "Google Sign-In Error: ${e.statusCode} - ${e.message}. (Did you add SHA-1 to Firebase Console?)", Toast.LENGTH_LONG).show()
                         }
                     }
 
