@@ -5,7 +5,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.util.Date
 
 class FirebaseRepository {
@@ -29,11 +31,11 @@ class FirebaseRepository {
         }
     }
 
-    suspend fun pushUserToFirestore(user: User) {
+    suspend fun pushUserToFirestore(user: User) = withContext(Dispatchers.IO) {
         val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (uid.isBlank()) {
             Log.w(tag, "pushUserToFirestore skipped: UserID is blank")
-            return
+            return@withContext
         }
 
         try {
@@ -45,11 +47,11 @@ class FirebaseRepository {
         }
     }
 
-    suspend fun pushUserToRealtimeDatabase(user: User) {
+    suspend fun pushUserToRealtimeDatabase(user: User) = withContext(Dispatchers.IO) {
         val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (uid.isBlank()) {
             Log.w(tag, "pushUserToRealtimeDatabase skipped: UserID is blank")
-            return
+            return@withContext
         }
 
         try {
@@ -61,11 +63,11 @@ class FirebaseRepository {
         }
     }
 
-    suspend fun fetchUserFromFirestore(userID: String): User? {
+    suspend fun fetchUserFromFirestore(userID: String): User? = withContext(Dispatchers.IO) {
         val uid = userID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
-        if (uid.isBlank()) return null
+        if (uid.isBlank()) return@withContext null
 
-        return try {
+        return@withContext try {
             val doc = firestoreDb?.collection("users")?.document(uid)?.get()?.await()
             if (doc != null && doc.exists()) {
                 val data = doc.data
@@ -79,11 +81,11 @@ class FirebaseRepository {
         }
     }
 
-    suspend fun fetchUserFromRealtimeDatabase(userID: String): User? {
+    suspend fun fetchUserFromRealtimeDatabase(userID: String): User? = withContext(Dispatchers.IO) {
         val uid = userID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
-        if (uid.isBlank()) return null
+        if (uid.isBlank()) return@withContext null
 
-        return try {
+        return@withContext try {
             val snapshot = rtdbRef?.child(uid)?.get()?.await()
             if (snapshot != null && snapshot.exists()) {
                 snapshot.getValue(User::class.java)
