@@ -4,7 +4,6 @@ import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -52,7 +51,7 @@ class FirebaseRepository {
                 Log.d(tag, "Firestore test connection successful!")
                 "SUCCESS: Document created in collection 'users' for UID: $uid"
             } else {
-                "ERROR: Connection timed out. Make sure 'users' collection exists & security rules permit writes."
+                "ERROR: Connection timed out. Please update Firestore rules to test mode: allow read, write: if true;"
             }
         } catch (e: Exception) {
             Log.e(tag, "Firestore test connection error: ${e.message}", e)
@@ -71,7 +70,7 @@ class FirebaseRepository {
         return@withContext try {
             val userMap = userToMap(user.copy(UserID = uid))
             val result = withTimeoutOrNull(10000) {
-                firestoreDb?.collection("users")?.document(uid)?.set(userMap, SetOptions.merge())?.await()
+                firestoreDb?.collection("users")?.document(uid)?.set(userMap)?.await()
                 true
             }
             if (result == true) {
