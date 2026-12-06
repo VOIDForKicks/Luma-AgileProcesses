@@ -31,35 +31,39 @@ class FirebaseRepository {
         }
     }
 
-    suspend fun pushUserToFirestore(user: User) = withContext(Dispatchers.IO) {
+    suspend fun pushUserToFirestore(user: User): Boolean = withContext(Dispatchers.IO) {
         val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (uid.isBlank()) {
             Log.w(tag, "pushUserToFirestore skipped: UserID is blank")
-            return@withContext
+            return@withContext false
         }
 
-        try {
+        return@withContext try {
             val userMap = userToMap(user.copy(UserID = uid))
             firestoreDb?.collection("users")?.document(uid)?.set(userMap, SetOptions.merge())?.await()
             Log.d(tag, "Successfully saved user $uid to Firestore!")
+            true
         } catch (e: Exception) {
             Log.e(tag, "Failed pushing user $uid to Firestore: ${e.message}", e)
+            false
         }
     }
 
-    suspend fun pushUserToRealtimeDatabase(user: User) = withContext(Dispatchers.IO) {
+    suspend fun pushUserToRealtimeDatabase(user: User): Boolean = withContext(Dispatchers.IO) {
         val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (uid.isBlank()) {
             Log.w(tag, "pushUserToRealtimeDatabase skipped: UserID is blank")
-            return@withContext
+            return@withContext false
         }
 
-        try {
+        return@withContext try {
             val userMap = userToMap(user.copy(UserID = uid))
             rtdbRef?.child(uid)?.setValue(userMap)?.await()
             Log.d(tag, "Successfully saved user $uid to Realtime Database!")
+            true
         } catch (e: Exception) {
             Log.e(tag, "Failed pushing user $uid to Realtime Database: ${e.message}", e)
+            false
         }
     }
 
