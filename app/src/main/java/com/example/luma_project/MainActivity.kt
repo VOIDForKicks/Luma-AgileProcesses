@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,10 +54,21 @@ class MainActivity : ComponentActivity() {
                     val viewModel: FinanceViewModel = viewModel()
                     val currentUser = auth?.currentUser
 
-                    // Open directly to "home" so app opens smoothly
+                    // Sync user data from Firebase when user signs in
+                    LaunchedEffect(currentUser) {
+                        if (currentUser != null) {
+                            viewModel.loadUserData(
+                                userId = currentUser.uid,
+                                fallbackEmail = currentUser.email ?: "",
+                                fallbackName = currentUser.displayName ?: ""
+                            )
+                        }
+                    }
+
+                    // Standard Auth Flow: Open "home" if logged in, else "login"
                     var currentScreen by remember {
                         mutableStateOf(
-                            if (currentUser != null && currentUser.isEmailVerified) "home" else "home"
+                            if (currentUser != null) "home" else "login"
                         )
                     }
                     var showTransactionPanel by remember { mutableStateOf(false) }
@@ -84,6 +96,14 @@ class MainActivity : ComponentActivity() {
                                     .addOnCompleteListener { authTask ->
                                         isLoading = false
                                         if (authTask.isSuccessful) {
+                                            val signedInUser = auth.currentUser
+                                            if (signedInUser != null) {
+                                                viewModel.loadUserData(
+                                                    userId = signedInUser.uid,
+                                                    fallbackEmail = signedInUser.email ?: "",
+                                                    fallbackName = signedInUser.displayName ?: ""
+                                                )
+                                            }
                                             Toast.makeText(context, "Google Sign-In successful!", Toast.LENGTH_SHORT).show()
                                             currentScreen = "home"
                                         } else {
@@ -103,7 +123,7 @@ class MainActivity : ComponentActivity() {
 
                     val launchGoogleSignIn: () -> Unit = {
                         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                            .requestIdToken("default_web_client_id")
+                            .requestIdToken("459831959460-hqus5capdgfbu9n3jhlmjv5ee82np0j2.apps.googleusercontent.com")
                             .requestEmail()
                             .build()
                         val client = GoogleSignIn.getClient(this@MainActivity, gso)
@@ -179,6 +199,13 @@ class MainActivity : ComponentActivity() {
 
                                         if (task.isSuccessful) {
                                             val user = auth.currentUser
+                                            if (user != null) {
+                                                viewModel.loadUserData(
+                                                    userId = user.uid,
+                                                    fallbackEmail = user.email ?: "",
+                                                    fallbackName = user.displayName ?: ""
+                                                )
+                                            }
 
                                             user?.reload()
                                                 ?.addOnCompleteListener { reloadTask ->
@@ -340,9 +367,11 @@ class MainActivity : ComponentActivity() {
                                 userEmail = auth?.currentUser?.email ?: viewModel.user.email,
                                 onUpdateUserInfo = { newName, newEmail ->
                                     viewModel.user = viewModel.user.copy(uName = newName, email = newEmail)
+                                    viewModel.syncUserToFirebase()
                                 },
                                 onSignOut = {
                                     auth?.signOut()
+                                    viewModel.logout()
                                     currentScreen = "login"
                                 },
                                 onBackClick = { currentScreen = "home" },
