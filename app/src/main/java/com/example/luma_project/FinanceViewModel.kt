@@ -1,9 +1,12 @@
 package com.example.luma_project
 
+import android.app.Application
+import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ai.client.generativeai.GenerativeModel
 import com.example.luma_project.data.Account
@@ -36,7 +39,9 @@ data class AiSpendingInsight(
     val tips: List<String>
 )
 
-class FinanceViewModel : ViewModel() {
+class FinanceViewModel(application: Application) : AndroidViewModel(application) {
+    private val prefs = application.getSharedPreferences("luma_app_prefs", Context.MODE_PRIVATE)
+
     private val today = Calendar.getInstance()
     val currentMonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -47,10 +52,12 @@ class FinanceViewModel : ViewModel() {
     var isGeminiLoading by mutableStateOf(false)
     var geminiAnalysisText by mutableStateOf<String?>(null)
 
-    var isDarkMode by mutableStateOf(false)
+    var isDarkMode by mutableStateOf(prefs.getBoolean("dark_mode_enabled", false))
+        private set
 
     fun toggleDarkMode() {
         isDarkMode = !isDarkMode
+        prefs.edit { putBoolean("dark_mode_enabled", isDarkMode) }
     }
 
     private val firebaseRepo = FirebaseRepository()
