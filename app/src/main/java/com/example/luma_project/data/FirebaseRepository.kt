@@ -8,6 +8,7 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Date
 
 class FirebaseRepository {
@@ -38,9 +39,16 @@ class FirebaseRepository {
                 "timestamp" to System.currentTimeMillis(),
                 "message" to "Luma Firestore test connection"
             )
-            firestoreDb?.collection("users")?.document("connection_test")?.set(testData)?.await()
-            Log.d(tag, "Firestore test connection successful!")
-            "SUCCESS: Firestore is connected and collection 'users' was created!"
+            val result = withTimeoutOrNull(10000) {
+                firestoreDb?.collection("users")?.document("connection_test")?.set(testData)?.await()
+                true
+            }
+            if (result == true) {
+                Log.d(tag, "Firestore test connection successful!")
+                "SUCCESS: Firestore is connected and collection 'users' was created!"
+            } else {
+                "ERROR: Firestore connection timed out after 10s. Check internet & rules."
+            }
         } catch (e: Exception) {
             Log.e(tag, "Firestore test connection error: ${e.message}", e)
             "ERROR: Firestore write failed: ${e.message}"
@@ -56,9 +64,17 @@ class FirebaseRepository {
 
         return@withContext try {
             val userMap = userToMap(user.copy(UserID = uid))
-            firestoreDb?.collection("users")?.document(uid)?.set(userMap, SetOptions.merge())?.await()
-            Log.d(tag, "Successfully saved user $uid to Firestore!")
-            true
+            val result = withTimeoutOrNull(10000) {
+                firestoreDb?.collection("users")?.document(uid)?.set(userMap, SetOptions.merge())?.await()
+                true
+            }
+            if (result == true) {
+                Log.d(tag, "Successfully saved user $uid to Firestore!")
+                true
+            } else {
+                Log.w(tag, "Firestore write timed out for $uid")
+                false
+            }
         } catch (e: Exception) {
             Log.e(tag, "Failed pushing user $uid to Firestore: ${e.message}", e)
             false
@@ -74,9 +90,17 @@ class FirebaseRepository {
 
         return@withContext try {
             val userMap = userToMap(user.copy(UserID = uid))
-            rtdbRef?.child(uid)?.setValue(userMap)?.await()
-            Log.d(tag, "Successfully saved user $uid to Realtime Database!")
-            true
+            val result = withTimeoutOrNull(10000) {
+                rtdbRef?.child(uid)?.setValue(userMap)?.await()
+                true
+            }
+            if (result == true) {
+                Log.d(tag, "Successfully saved user $uid to Realtime Database!")
+                true
+            } else {
+                Log.w(tag, "Realtime Database write timed out for $uid")
+                false
+            }
         } catch (e: Exception) {
             Log.e(tag, "Failed pushing user $uid to Realtime Database: ${e.message}", e)
             false
@@ -88,7 +112,9 @@ class FirebaseRepository {
         if (uid.isBlank()) return@withContext null
 
         return@withContext try {
-            val doc = firestoreDb?.collection("users")?.document(uid)?.get()?.await()
+            val doc = withTimeoutOrNull(8000) {
+                firestoreDb?.collection("users")?.document(uid)?.get()?.await()
+            }
             if (doc != null && doc.exists()) {
                 val data = doc.data
                 if (data != null) mapToUser(data) else doc.toObject(User::class.java)
@@ -106,7 +132,9 @@ class FirebaseRepository {
         if (uid.isBlank()) return@withContext null
 
         return@withContext try {
-            val snapshot = rtdbRef?.child(uid)?.get()?.await()
+            val snapshot = withTimeoutOrNull(8000) {
+                rtdbRef?.child(uid)?.get()?.await()
+            }
             if (snapshot != null && snapshot.exists()) {
                 snapshot.getValue(User::class.java)
             } else {
