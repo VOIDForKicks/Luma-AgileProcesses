@@ -22,19 +22,11 @@ import com.example.luma_project.data.Transaction
 import java.util.Locale
 import kotlin.math.abs
 
-// ---------- Colors ----------
-
-private val PurpleAccent = Color(0xFF6750A4)
-private val RowBackground = Color(0xFFFDF7FF)
 private val RowBorder = Color(0xFFCAC4D0)
 private val AvatarBackground = Color(0xFFE8DEF8)
 private val AvatarText = Color(0xFF4F378B)
 private val IncomeGreen = Color(0xFF2E7D32)
 private val ExpenseRed = Color(0xFFC62828)
-private val TextPrimary = Color(0xFF1D1B20)
-private val TextGrey = Color(0xFF888888)
-
-// ---------- Screen ----------
 
 @Composable
 fun TransactionsScreen(
@@ -64,12 +56,12 @@ fun TransactionsScreen(
         .sortedByDescending { it.day }
 
     Scaffold(
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = { AppBottomBar("transactions", onNavigate) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddClick,
-                containerColor = PurpleAccent,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White,
             ) {
                 Icon(Icons.Filled.Add, contentDescription = "Add transaction")
@@ -79,12 +71,13 @@ fun TransactionsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
         ) {
             TabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = Color.White,
-                contentColor = PurpleAccent,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.primary,
             ) {
                 tabs.forEachIndexed { index, label ->
                     Tab(
@@ -105,7 +98,7 @@ fun TransactionsScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(50),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = PurpleAccent,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = RowBorder,
                 ),
                 modifier = Modifier
@@ -120,7 +113,7 @@ fun TransactionsScreen(
                 ) {
                     Text(
                         text = "No transactions found",
-                        color = TextGrey,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 32.dp),
                     )
                 }
@@ -147,7 +140,7 @@ private fun TransactionRow(transaction: Transaction) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = RowBackground),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, RowBorder),
     ) {
         Row(
@@ -178,13 +171,13 @@ private fun TransactionRow(transaction: Transaction) {
                     text = transaction.title,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = transaction.category,
                     fontSize = 12.sp,
-                    color = TextGrey,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -199,7 +192,7 @@ private fun TransactionRow(transaction: Transaction) {
                 Text(
                     text = "${transaction.month} ${"%02d".format(transaction.day)}",
                     fontSize = 12.sp,
-                    color = TextGrey,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

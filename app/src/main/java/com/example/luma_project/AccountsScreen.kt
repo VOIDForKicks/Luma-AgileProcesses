@@ -51,20 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-// ---------- Model ----------
-
 data class Account(val name: String, val balance: String)
 
-// ---------- Colors (taken from the design) ----------
-
-private val CardBackground = Color(0xFFFDF7FF)
 private val CardBorder = Color(0xFFCAC4D0)
 private val AvatarBackground = Color(0xFFE8DEF8)
 private val AvatarText = Color(0xFF4F378B)
-private val TextPrimary = Color(0xFF1D1B20)
-private val PurpleAccent = Color(0xFF6750A4)
-
-// ---------- Screen ----------
 
 @Composable
 fun AccountsScreen(
@@ -91,12 +82,12 @@ fun AccountsScreen(
     } ?: accounts
 
     Scaffold(
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = { AppBottomBar("accounts", onNavigate) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddDialog = true },
-                containerColor = PurpleAccent,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White
             ) {
                 Icon(
@@ -109,6 +100,7 @@ fun AccountsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
         ) {
             Header(netWorth = displayNetWorth, onBackClick = onBackClick)
@@ -120,7 +112,7 @@ fun AccountsScreen(
                 ) {
                     Text(
                         text = "No accounts found. Tap + to add an account.",
-                        color = Color(0xFF888888),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 32.dp)
                     )
                 }
@@ -196,7 +188,7 @@ fun AccountsScreen(
                                 showAddDialog = false
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = PurpleAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Text("Add Account")
                     }
@@ -225,7 +217,7 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                 contentDescription = "Back",
-                tint = TextPrimary
+                tint = MaterialTheme.colorScheme.onBackground
             )
         }
 
@@ -238,14 +230,14 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Outlined.AccountBalanceWallet,
                 contentDescription = null,
-                tint = PurpleAccent,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(48.dp),
             )
             Text(
                 text = "Accounts",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 12.dp),
             )
@@ -253,7 +245,7 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
                 text = netWorth,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
             )
@@ -266,7 +258,7 @@ private fun AccountCard(account: Account) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, CardBorder),
     ) {
         Row(
@@ -275,7 +267,6 @@ private fun AccountCard(account: Account) {
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Avatar with first letter
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -295,20 +286,18 @@ private fun AccountCard(account: Account) {
                     text = account.name,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = account.balance,
                     fontSize = 14.sp,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
     }
 }
-
-// ---------- Preview ----------
 
 @Preview(showBackground = true)
 @Composable

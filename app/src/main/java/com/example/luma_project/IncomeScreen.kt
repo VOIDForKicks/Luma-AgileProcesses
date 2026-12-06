@@ -36,8 +36,8 @@ fun IncomeScreen(
     onBackClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
 ) {
-    val black = Color(0xFF222222)
-    val grey = Color(0xFF888888)
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     val incomes = viewModel.user.accounts.flatMap { acc ->
         acc.transactions.filter { !it.isExpense }.map {
@@ -54,7 +54,7 @@ fun IncomeScreen(
                         text = "Income Transactions",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = black
+                        color = textPrimary
                     )
                 },
                 navigationIcon = {
@@ -62,12 +62,12 @@ fun IncomeScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = "Back",
-                            tint = black
+                            tint = textPrimary
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
@@ -75,7 +75,7 @@ fun IncomeScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddClick,
-                containerColor = Color(0xFF6750A4),
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White
             ) {
                 Icon(
@@ -84,12 +84,12 @@ fun IncomeScreen(
                 )
             }
         },
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 .padding(horizontal = 19.dp)
         ) {
@@ -98,7 +98,7 @@ fun IncomeScreen(
             Text(
                 text = "Total Income This Month",
                 fontSize = 14.sp,
-                color = grey
+                color = textSecondary
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -122,14 +122,14 @@ fun IncomeScreen(
                 text = "Income Sources",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = black
+                color = textPrimary
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             if (incomes.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Text("No income transactions found", color = grey, modifier = Modifier.padding(top = 24.dp))
+                    Text("No income transactions found", color = textSecondary, modifier = Modifier.padding(top = 24.dp))
                 }
             } else {
                 LazyColumn(
@@ -147,15 +147,16 @@ fun IncomeScreen(
 
 @Composable
 fun IncomeRowItem(income: IncomeModel) {
-    val black = Color(0xFF222222)
-    val grey = Color(0xFF888888)
+    val textPrimary = MaterialTheme.colorScheme.onSurface
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(7.dp))
             .border(
                 width = 1.dp,
-                color = Color.LightGray.copy(alpha = 0.5f),
+                color = textSecondary.copy(alpha = 0.3f),
                 shape = RoundedCornerShape(7.dp)
             )
             .padding(16.dp),
@@ -167,13 +168,13 @@ fun IncomeRowItem(income: IncomeModel) {
                 text = income.title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = black
+                color = textPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = income.category,
                 fontSize = 12.sp,
-                color = grey
+                color = textSecondary
             )
         }
 
@@ -190,7 +191,7 @@ fun IncomeRowItem(income: IncomeModel) {
             Text(
                 text = income.date,
                 fontSize = 12.sp,
-                color = grey
+                color = textSecondary
             )
         }
     }
