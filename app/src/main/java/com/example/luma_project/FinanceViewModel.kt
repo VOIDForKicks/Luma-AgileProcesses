@@ -83,6 +83,20 @@ class FinanceViewModel : ViewModel() {
         )
     )
 
+    fun testFirestoreSync(onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "test_user_01" }
+            val targetUser = user.copy(UserID = activeUid)
+            user = targetUser
+
+            firebaseRepo.pushUserToFirestore(targetUser)
+            firebaseRepo.pushUserToRealtimeDatabase(targetUser)
+
+            val testRes = firebaseRepo.testFirestoreConnection()
+            onResult(testRes)
+        }
+    }
+
     fun registerUser(userId: String, name: String, email: String) {
         val activeUid = userId.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (activeUid.isBlank()) return
