@@ -36,6 +36,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.UserProfileChangeRequest
 
 class MainActivity : ComponentActivity() {
 
@@ -144,7 +145,7 @@ class MainActivity : ComponentActivity() {
                             // LOGIN SCREEN
                             "login" -> LoginScreen(
                                 isLoading = isLoading,
-                                onSignUp = { email, password ->
+                                onSignUp = { fullName, email, password ->
                                     if (auth == null) {
                                         Toast.makeText(this@MainActivity, "Firebase unavailable", Toast.LENGTH_SHORT).show()
                                         currentScreen = "home"
@@ -159,9 +160,21 @@ class MainActivity : ComponentActivity() {
                                         isLoading = false
 
                                         if (task.isSuccessful) {
-                                            val user = auth.currentUser
+                                            val createdUser = auth.currentUser
+                                            val profileUpdates = UserProfileChangeRequest.Builder()
+                                                .setDisplayName(fullName)
+                                                .build()
+                                            createdUser?.updateProfile(profileUpdates)
 
-                                            user?.sendEmailVerification()
+                                            if (createdUser != null) {
+                                                viewModel.loadUserData(
+                                                    userId = createdUser.uid,
+                                                    fallbackEmail = email.trim(),
+                                                    fallbackName = fullName
+                                                )
+                                            }
+
+                                            createdUser?.sendEmailVerification()
                                                 ?.addOnCompleteListener { emailTask ->
                                                     if (emailTask.isSuccessful) {
                                                         verificationEmail = email.trim()
@@ -204,8 +217,8 @@ class MainActivity : ComponentActivity() {
                                             if (user != null) {
                                                 viewModel.loadUserData(
                                                     userId = user.uid,
-                                                    fallbackEmail = user.email ?: "",
-                                                    fallbackName = user.displayName ?: ""
+                                                    fallbackEmail = user.email ?: email.trim(),
+                                                    fallbackName = user.displayName ?: email.trim().substringBefore("@")
                                                 )
                                             }
 
@@ -364,23 +377,39 @@ class MainActivity : ComponentActivity() {
                             )
 
                             // PROFILE SCREEN
-                            "profile" -> ProfileScreen(
-                                userName = viewModel.user.uName,
-                                userEmail = auth?.currentUser?.email ?: viewModel.user.email,
-                                isDarkMode = viewModel.isDarkMode,
-                                onToggleDarkMode = { viewModel.toggleDarkMode() },
-                                onUpdateUserInfo = { newName, newEmail ->
-                                    viewModel.user = viewModel.user.copy(uName = newName, email = newEmail)
-                                    viewModel.syncUserToFirebase()
-                                },
-                                onSignOut = {
-                                    auth?.signOut()
-                                    viewModel.logout()
-                                    currentScreen = "login"
-                                },
-                                onBackClick = { currentScreen = "home" },
-                                onNavigate = navigate
-                            )
+                            "profile" -> {
+                                val activeUser = auth?.currentUser
+                                val profileName = viewModel.user.uName.ifBlank {
+                                    activeUser?.displayName.orEmpty().ifBlank {
+                                        activeUser?.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() } ?: "Luma User"
+                                    }
+                                }
+                                val profileEmail = activeUser?.email.orEmpty().ifBlank {
+                                    viewModel.user.email.ifBlank { "user@example.com" }
+                                }
+
+                                ProfileScreen(
+                                    userName = profileName,
+                                    userEmail = profileEmail,
+                                    isDarkMode = viewModel.isDarkMode,
+                                    onToggleDarkMode = { viewModel.toggleDarkMode() },
+                                    onUpdateUserInfo = { newName, newEmail ->
+                                        viewModel.user = viewModel.user.copy(uName = newName, email = newEmail)
+                                        val req = UserProfileChangeRequest.Builder()
+                                            .setDisplayName(newName)
+                                            .build()
+                                        activeUser?.updateProfile(req)
+                                        viewModel.syncUserToFirebase()
+                                    },
+                                    onSignOut = {
+                                        auth?.signOut()
+                                        viewModel.logout()
+                                        currentScreen = "login"
+                                    },
+                                    onBackClick = { currentScreen = "home" },
+                                    onNavigate = navigate
+                                )
+                            }
 
                             // HOME SCREEN
                             else -> HomeScreen(

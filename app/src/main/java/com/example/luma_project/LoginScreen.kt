@@ -39,7 +39,7 @@ private val TextGrey = Color(0xFF757575)
 @Composable
 fun LoginScreen(
     isLoading: Boolean = false,
-    onSignUp: (String, String) -> Unit = { _, _ -> },
+    onSignUp: (String, String, String) -> Unit = { _, _, _ -> },
     onLogin: (String, String) -> Unit = { _, _ -> },
     onGoogleSignIn: () -> Unit = {}
 ) {
@@ -320,7 +320,8 @@ fun LoginScreen(
 
                             if (!emailError && !passwordError && (!isSignUp || !confirmPasswordError)) {
                                 if (isSignUp) {
-                                    onSignUp(email.trim(), password)
+                                    val resolvedName = fullName.trim().ifBlank { email.trim().substringBefore("@") }
+                                    onSignUp(resolvedName, email.trim(), password)
                                 } else {
                                     onLogin(email.trim(), password)
                                 }
