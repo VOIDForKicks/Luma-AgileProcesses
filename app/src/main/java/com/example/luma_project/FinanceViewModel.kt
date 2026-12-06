@@ -51,6 +51,17 @@ class FinanceViewModel : ViewModel() {
         )
     }
 
+    private val defaultMainAccount = Account(
+        AccountID = "acc_main_default",
+        UserID = "user_01",
+        aType = "Checking",
+        aName = "Main Account",
+        Balance = 0.0,
+        Income = 0.0,
+        Expenditure = 0.0,
+        transactions = emptyList()
+    )
+
     var user by mutableStateOf(
         User(
             UserID = "user_01",
@@ -58,7 +69,7 @@ class FinanceViewModel : ViewModel() {
             password = "",
             email = "john@example.com",
             phoneNumber = "1234567890",
-            accounts = emptyList()
+            accounts = listOf(defaultMainAccount)
         )
     )
 
@@ -87,8 +98,12 @@ class FinanceViewModel : ViewModel() {
         month: String = "Oct",
         recurring: Recurring? = null
     ) {
-        val targetAccId = accountID.ifEmpty { user.accounts.firstOrNull()?.AccountID ?: "" }
-        if (targetAccId.isEmpty()) return
+        var currentAccounts = user.accounts
+        if (currentAccounts.isEmpty()) {
+            currentAccounts = listOf(defaultMainAccount)
+        }
+
+        val targetAccId = accountID.ifEmpty { currentAccounts.first().AccountID }
 
         val finalAmount = if (isExpense) -abs(amount) else abs(amount)
         val absAmount = abs(amount)
@@ -107,7 +122,7 @@ class FinanceViewModel : ViewModel() {
             recurring = recurring
         )
 
-        val updatedAccounts = user.accounts.map { acc ->
+        val updatedAccounts = currentAccounts.map { acc ->
             if (acc.AccountID == targetAccId) {
                 val newTransactions = acc.transactions + newTx
                 val multiplier = if (recurring != null && recurring.isRecurring) {

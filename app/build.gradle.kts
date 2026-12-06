@@ -61,6 +61,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
+    // Google Play Services Auth for Google Sign-In
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+
     // Google AI Client SDK for Gemini
     implementation("com.google.ai.client.generativeai:generativeai:0.9.0")
 

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +30,7 @@ data class IncomeModel(
 @Composable
 fun IncomeScreen(
     viewModel: FinanceViewModel,
+    onAddClick: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
 ) {
@@ -67,6 +70,18 @@ fun IncomeScreen(
             )
         },
         bottomBar = { AppBottomBar("home", onNavigate) },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddClick,
+                containerColor = Color(0xFF6750A4),
+                contentColor = Color.White
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Add Income"
+                )
+            }
+        },
         containerColor = Color.White
     ) { innerPadding ->
         Column(

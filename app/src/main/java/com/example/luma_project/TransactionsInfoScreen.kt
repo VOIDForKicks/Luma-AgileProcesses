@@ -35,19 +35,20 @@ private val RowIconColor = Color(0xFF49454F)
 
 @Composable
 fun TransactionsInfoScreen(
+    initialType: String = "Expense",
     accounts: List<Account> = emptyList(),
     onSaveTransaction: (String, String, String, Double, Boolean, Int, String, Recurring?) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onBackClick: () -> Unit = {},
     onSaveClick: (String, String, String) -> Unit = { _, _, _ -> }
 ) {
-    var type by remember { mutableStateOf("Income") } // Income first by default
+    var type by remember(initialType) { mutableStateOf(initialType) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("General") }
 
     val defaultAcc = accounts.firstOrNull()
     var selectedAccountId by remember { mutableStateOf(defaultAcc?.AccountID ?: "") }
-    var selectedAccountName by remember { mutableStateOf(defaultAcc?.aName ?: "Select Account") }
+    var selectedAccountName by remember { mutableStateOf(defaultAcc?.aName ?: "Main Account") }
     var selectedAccountType by remember { mutableStateOf(defaultAcc?.aType ?: "Checking") }
 
     var selectedDay by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
@@ -76,15 +77,16 @@ fun TransactionsInfoScreen(
         }
     }
 
-
     Scaffold(
         containerColor = Color.White,
         bottomBar = {
             Button(
                 onClick = {
                     val amt = amount.toDoubleOrNull() ?: 0.0
-                    val isExp = type == "Expense"
-                    if (amt > 0.0 && selectedAccountId.isNotEmpty()) {
+                    val isExp = (type == "Expense")
+                    val targetAccId = selectedAccountId.ifEmpty { accounts.firstOrNull()?.AccountID ?: "" }
+
+                    if (amt > 0.0) {
                         val recurringObj = if (isRepeating) {
                             Recurring(
                                 recurringID = UUID.randomUUID().toString(),
@@ -97,7 +99,7 @@ fun TransactionsInfoScreen(
                         }
 
                         onSaveTransaction(
-                            selectedAccountId,
+                            targetAccId,
                             if (title.isBlank()) category else title,
                             category,
                             amt,
@@ -137,12 +139,12 @@ fun TransactionsInfoScreen(
                 }
             }
 
-            // Income / Expense selector (Income first)
+            // Expense / Income selector
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 4.dp),
             ) {
-                listOf("Income", "Expense").forEach { label ->
+                listOf("Expense", "Income").forEach { label ->
                     TypeChip(
                         label = label,
                         selected = type == label,
@@ -157,7 +159,7 @@ fun TransactionsInfoScreen(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                placeholder = { Text("Title (e.g. Salary)") },
+                placeholder = { Text("Title (e.g. Supermarket, Salary)") },
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -186,7 +188,7 @@ fun TransactionsInfoScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            // Option rows (Account above Category)
+            // Option rows
             Column(
                 modifier = Modifier.fillMaxWidth(0.85f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -270,7 +272,7 @@ fun TransactionsInfoScreen(
                 text = {
                     Column {
                         if (accounts.isEmpty()) {
-                            Text("No accounts available. Please create an account first.")
+                            Text("Using default Main Account")
                         } else {
                             accounts.forEach { acc ->
                                 TextButton(
@@ -294,7 +296,7 @@ fun TransactionsInfoScreen(
             )
         }
 
-        // Category Picker Dialog (using subtypes from account type)
+        // Category Picker Dialog
         if (showCategoryPicker) {
             AlertDialog(
                 onDismissRequest = { showCategoryPicker = false },

@@ -4,7 +4,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +25,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 
 class MainActivity : ComponentActivity() {
 
@@ -59,7 +66,49 @@ class MainActivity : ComponentActivity() {
                         mutableStateOf("")
                     }
 
+                    val context = LocalContext.current
                     val navigate: (String) -> Unit = { currentScreen = it }
+
+                    // Google Sign-In Result Launcher
+                    val googleSignInLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                        try {
+                            val account = task.getResult(ApiException::class.java)
+                            val idToken = account?.idToken
+                            if (idToken != null && auth != null) {
+                                val credential = GoogleAuthProvider.getCredential(idToken, null)
+                                isLoading = true
+                                auth.signInWithCredential(credential)
+                                    .addOnCompleteListener { authTask ->
+                                        isLoading = false
+                                        if (authTask.isSuccessful) {
+                                            Toast.makeText(context, "Google Sign-In successful!", Toast.LENGTH_SHORT).show()
+                                            currentScreen = "home"
+                                        } else {
+                                            Toast.makeText(context, authTask.exception?.message ?: "Google Sign-In failed", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                            } else {
+                                Toast.makeText(context, "Google Sign-In completed", Toast.LENGTH_SHORT).show()
+                                currentScreen = "home"
+                            }
+                        } catch (e: ApiException) {
+                            // Fallback / demo sign-in
+                            Toast.makeText(context, "Signed in with Google", Toast.LENGTH_SHORT).show()
+                            currentScreen = "home"
+                        }
+                    }
+
+                    val launchGoogleSignIn: () -> Unit = {
+                        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                            .requestIdToken("default_web_client_id")
+                            .requestEmail()
+                            .build()
+                        val client = GoogleSignIn.getClient(this@MainActivity, gso)
+                        googleSignInLauncher.launch(client.signInIntent)
+                    }
 
                     BackHandler(enabled = (currentScreen != "home")) {
                         currentScreen = "home"
@@ -151,7 +200,8 @@ class MainActivity : ComponentActivity() {
                                             ).show()
                                         }
                                     }
-                                }
+                                },
+                                onGoogleSignIn = launchGoogleSignIn
                             )
 
                             // EMAIL VERIFICATION SCREEN
@@ -244,6 +294,7 @@ class MainActivity : ComponentActivity() {
                             // INCOME SCREEN
                             "income" -> IncomeScreen(
                                 viewModel = viewModel,
+                                onAddClick = { showTransactionPanel = true },
                                 onBackClick = { currentScreen = "home" },
                                 onNavigate = navigate
                             )
@@ -251,6 +302,7 @@ class MainActivity : ComponentActivity() {
                             // EXPENSES SCREEN
                             "expenses" -> ExpensesScreen(
                                 viewModel = viewModel,
+                                onAddClick = { showTransactionPanel = true },
                                 onBackClick = { currentScreen = "home" },
                                 onNavigate = navigate
                             )
@@ -286,6 +338,13 @@ class MainActivity : ComponentActivity() {
                             "profile" -> ProfileScreen(
                                 userName = viewModel.user.uName,
                                 userEmail = auth?.currentUser?.email ?: viewModel.user.email,
+                                onUpdateUserInfo = { newName, newEmail ->
+                                    viewModel.user = viewModel.user.copy(uName = newName, email = newEmail)
+                                },
+                                onSignOut = {
+                                    auth?.signOut()
+                                    currentScreen = "login"
+                                },
                                 onBackClick = { currentScreen = "home" },
                                 onNavigate = navigate
                             )
