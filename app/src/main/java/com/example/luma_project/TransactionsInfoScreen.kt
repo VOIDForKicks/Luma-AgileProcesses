@@ -1,6 +1,7 @@
 package com.example.luma_project
 
 import android.app.DatePickerDialog
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +42,7 @@ fun TransactionsInfoScreen(
     onBackClick: () -> Unit = {},
     onSaveClick: (String, String, String) -> Unit = { _, _, _ -> }
 ) {
+    val context = LocalContext.current
     val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     val todayCal = remember { Calendar.getInstance() }
 
@@ -50,9 +52,9 @@ fun TransactionsInfoScreen(
     var category by remember { mutableStateOf("General") }
 
     val defaultAcc = accounts.firstOrNull()
-    var selectedAccountId by remember { mutableStateOf(defaultAcc?.AccountID ?: "") }
-    var selectedAccountName by remember { mutableStateOf(defaultAcc?.aName ?: "Main Account") }
-    var selectedAccountType by remember { mutableStateOf(defaultAcc?.aType ?: "Checking") }
+    var selectedAccountId by remember(accounts) { mutableStateOf(defaultAcc?.AccountID ?: "") }
+    var selectedAccountName by remember(accounts) { mutableStateOf(defaultAcc?.aName ?: "Main Account") }
+    var selectedAccountType by remember(accounts) { mutableStateOf(defaultAcc?.aType ?: "Checking") }
 
     var selectedDay by remember { mutableStateOf(todayCal.get(Calendar.DAY_OF_MONTH)) }
     var selectedMonthStr by remember { mutableStateOf(months[todayCal.get(Calendar.MONTH)]) }
@@ -66,8 +68,6 @@ fun TransactionsInfoScreen(
     var showAccountPicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showFrequencyPicker by remember { mutableStateOf(false) }
-
-    val context = LocalContext.current
 
     // Determine subtypes based on account type
     val categorySubtypes = remember(selectedAccountType) {
@@ -83,11 +83,14 @@ fun TransactionsInfoScreen(
         bottomBar = {
             Button(
                 onClick = {
-                    val amt = amount.toDoubleOrNull() ?: 0.0
+                    val cleanAmtStr = amount.replace("€", "").replace("$", "").replace("£", "").replace(",", ".").trim()
+                    val amt = cleanAmtStr.toDoubleOrNull() ?: 0.0
                     val isExp = (type == "Expense")
-                    val targetAccId = selectedAccountId.ifEmpty { accounts.firstOrNull()?.AccountID ?: "" }
+                    val targetAccId = selectedAccountId.ifEmpty { accounts.firstOrNull()?.AccountID ?: "acc_main_default" }
 
-                    if (amt > 0.0) {
+                    if (amt <= 0.0) {
+                        Toast.makeText(context, "Please enter a valid amount greater than 0", Toast.LENGTH_SHORT).show()
+                    } else {
                         val recurringObj = if (isRepeating) {
                             Recurring(
                                 recurringID = UUID.randomUUID().toString(),
@@ -101,7 +104,7 @@ fun TransactionsInfoScreen(
 
                         onSaveTransaction(
                             targetAccId,
-                            if (title.isBlank()) category else title,
+                            title.ifBlank { category },
                             category,
                             amt,
                             isExp,
@@ -109,6 +112,7 @@ fun TransactionsInfoScreen(
                             selectedMonthStr,
                             recurringObj
                         )
+                        Toast.makeText(context, "Transaction saved successfully!", Toast.LENGTH_SHORT).show()
                         onBackClick()
                     }
                 },
@@ -177,7 +181,7 @@ fun TransactionsInfoScreen(
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it },
-                placeholder = { Text("Value (Amount)") },
+                placeholder = { Text("Value (Amount €)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = RoundedCornerShape(8.dp),
