@@ -8,13 +8,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowCircleLeft
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.luma_project.data.Account
 import com.example.luma_project.data.AccountTypeOptions
 import com.example.luma_project.data.Recurring
-import java.sql.Date
+import java.util.Date
 import java.util.Calendar
 import java.util.UUID
 
@@ -132,9 +139,9 @@ fun TransactionsInfoScreen(
             Row(modifier = Modifier.fillMaxWidth()) {
                 IconButton(onClick = onBackClick) {
                     Icon(
-                        imageVector = Icons.Outlined.ArrowCircleLeft,
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
-                        modifier = Modifier.size(36.dp),
+                        tint = RowIconColor
                     )
                 }
             }
@@ -193,15 +200,15 @@ fun TransactionsInfoScreen(
                 modifier = Modifier.fillMaxWidth(0.85f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OptionRow("Account", selectedAccountName) {
+                OptionRow("Account", selectedAccountName, icon = Icons.Outlined.AccountBalanceWallet) {
                     showAccountPicker = true
                 }
 
-                OptionRow("Category", category) {
+                OptionRow("Category", category, icon = Icons.Outlined.Category) {
                     showCategoryPicker = true
                 }
 
-                OptionRow("Date", dateStr) {
+                OptionRow("Date", dateStr, icon = Icons.Outlined.CalendarToday) {
                     val cal = Calendar.getInstance()
                     DatePickerDialog(
                         context,
@@ -219,7 +226,7 @@ fun TransactionsInfoScreen(
                     }.show()
                 }
 
-                OptionRow("Repeating", if (isRepeating) "Yes" else "No") {
+                OptionRow("Repeating", if (isRepeating) "Yes" else "No", icon = Icons.Outlined.Repeat) {
                     isRepeating = !isRepeating
                 }
 
@@ -234,7 +241,7 @@ fun TransactionsInfoScreen(
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text("Repeating Details", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Spacer(Modifier.height(8.dp))
-                            OptionRow("Frequency", frequency) {
+                            OptionRow("Frequency", frequency, icon = Icons.Outlined.Update) {
                                 showFrequencyPicker = true
                             }
                         }
@@ -362,7 +369,7 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Outlined.StarBorder,
+                imageVector = if (label == "Income") Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
                 contentDescription = null,
                 tint = if (selected) Color.White else ChipUnselectedText,
                 modifier = Modifier.size(18.dp),
@@ -382,6 +389,7 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun OptionRow(
     label: String,
     value: String = "Select",
+    icon: ImageVector = Icons.Outlined.Category,
     onClick: () -> Unit,
 ) {
     Row(
@@ -392,7 +400,7 @@ private fun OptionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Outlined.StarBorder,
+            imageVector = icon,
             contentDescription = null,
             tint = RowIconColor,
             modifier = Modifier.size(22.dp),

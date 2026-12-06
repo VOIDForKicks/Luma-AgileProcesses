@@ -57,10 +57,10 @@ fun ExpensesScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Text(
-                            text = "←",
-                            fontSize = 22.sp,
-                            color = black
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                            tint = black
                         )
                     }
                 },
@@ -98,12 +98,21 @@ fun ExpensesScreen(
                 fontSize = 14.sp,
                 color = grey
             )
-            Text(
-                text = totalExpensesStr,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFC62828)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.TrendingDown,
+                    contentDescription = null,
+                    tint = Color(0xFFC62828),
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = totalExpensesStr,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFC62828)
+                )
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 

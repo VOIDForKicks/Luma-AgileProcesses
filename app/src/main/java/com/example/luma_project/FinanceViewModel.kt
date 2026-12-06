@@ -7,11 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ai.client.generativeai.GenerativeModel
 import com.example.luma_project.data.Account
+import com.example.luma_project.data.FirebaseRepository
 import com.example.luma_project.data.Recurring
 import com.example.luma_project.data.Transaction
 import com.example.luma_project.data.User
 import kotlinx.coroutines.launch
-import java.sql.Date
+import java.util.Date
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
@@ -44,6 +45,9 @@ class FinanceViewModel : ViewModel() {
     var isGeminiLoading by mutableStateOf(false)
     var geminiAnalysisText by mutableStateOf<String?>(null)
 
+    private val firebaseRepo = FirebaseRepository()
+    var isSyncingData by mutableStateOf(false)
+
     private val generativeModel by lazy {
         GenerativeModel(
             modelName = "gemini-1.5-flash",
@@ -64,14 +68,74 @@ class FinanceViewModel : ViewModel() {
 
     var user by mutableStateOf(
         User(
-            UserID = "user_01",
-            uName = "John Doe",
+            UserID = "",
+            uName = "Luma User",
             password = "",
             email = "john@example.com",
             phoneNumber = "1234567890",
             accounts = listOf(defaultMainAccount)
         )
     )
+
+    fun loadUserData(userId: String, fallbackEmail: String = "", fallbackName: String = "") {
+        if (userId.isBlank()) return
+        isSyncingData = true
+        viewModelScope.launch {
+            try {
+                val cloudUser = firebaseRepo.fetchUserFromFirestore(userId)
+                    ?: firebaseRepo.fetchUserFromRealtimeDatabase(userId)
+
+                if (cloudUser != null) {
+                    user = cloudUser.copy(UserID = userId)
+                } else {
+                    val defaultName = fallbackName.ifBlank {
+                        if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@") else "Luma User"
+                    }
+                    val newUser = User(
+                        UserID = userId,
+                        uName = defaultName,
+                        email = fallbackEmail,
+                        password = "",
+                        phoneNumber = "",
+                        accounts = emptyList()
+                    )
+                    user = newUser
+                    firebaseRepo.pushUserToFirestore(newUser)
+                    firebaseRepo.pushUserToRealtimeDatabase(newUser)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                isSyncingData = false
+            }
+        }
+    }
+
+    fun syncUserToFirebase(updatedUser: User = user) {
+        if (updatedUser.UserID.isBlank()) return
+        isSyncingData = true
+        viewModelScope.launch {
+            try {
+                firebaseRepo.pushUserToFirestore(updatedUser)
+                firebaseRepo.pushUserToRealtimeDatabase(updatedUser)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                isSyncingData = false
+            }
+        }
+    }
+
+    fun logout() {
+        user = User(
+            UserID = "",
+            uName = "Luma User",
+            password = "",
+            email = "",
+            phoneNumber = "",
+            accounts = emptyList()
+        )
+    }
 
     fun addAccount(name: String, type: String, initialBalance: Double, jointUserEmail: String = "") {
         val newAccount = Account(
@@ -86,6 +150,7 @@ class FinanceViewModel : ViewModel() {
             transactions = emptyList()
         )
         user = user.copy(accounts = user.accounts + newAccount)
+        syncUserToFirebase(user)
     }
 
     fun addTransaction(
@@ -149,6 +214,7 @@ class FinanceViewModel : ViewModel() {
             }
         }
         user = user.copy(accounts = updatedAccounts)
+        syncUserToFirebase(user)
     }
 
     private fun calculateRecurringMultiplier(startDate: Date?, frequency: String, currentDate: Calendar = Calendar.getInstance()): Int {
