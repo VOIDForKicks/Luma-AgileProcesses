@@ -63,7 +63,7 @@ class FinanceViewModel : ViewModel() {
 
     private val defaultMainAccount = Account(
         AccountID = "acc_main_default",
-        UserID = "user_01",
+        UserID = FirebaseAuth.getInstance().currentUser?.uid ?: "user_01",
         aType = "Checking",
         aName = "Main Account",
         Balance = 0.0,
@@ -77,7 +77,7 @@ class FinanceViewModel : ViewModel() {
             UserID = FirebaseAuth.getInstance().currentUser?.uid ?: "",
             uName = FirebaseAuth.getInstance().currentUser?.displayName ?: "Luma User",
             password = "",
-            email = FirebaseAuth.getInstance().currentUser?.email ?: "john@example.com",
+            email = FirebaseAuth.getInstance().currentUser?.email ?: "",
             phoneNumber = "",
             accounts = listOf(defaultMainAccount)
         )
@@ -85,15 +85,26 @@ class FinanceViewModel : ViewModel() {
 
     fun testFirestoreSync(onResult: (String) -> Unit) {
         viewModelScope.launch {
-            val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "test_user_01" }
+            val authUser = FirebaseAuth.getInstance().currentUser
+            val activeUid = authUser?.uid ?: user.UserID
+
+            if (activeUid.isBlank() || authUser == null) {
+                onResult("ERROR: Please log in or sign up first so Firebase Auth assigns your UID!")
+                return@launch
+            }
+
             val targetUser = user.copy(UserID = activeUid)
             user = targetUser
 
-            firebaseRepo.pushUserToFirestore(targetUser)
+            val pushed = firebaseRepo.pushUserToFirestore(targetUser)
             firebaseRepo.pushUserToRealtimeDatabase(targetUser)
 
-            val testRes = firebaseRepo.testFirestoreConnection()
-            onResult(testRes)
+            if (pushed) {
+                onResult("SUCCESS: Saved user $activeUid to Firestore collection 'users'!")
+            } else {
+                val testRes = firebaseRepo.testFirestoreConnection()
+                onResult(testRes)
+            }
         }
     }
 
@@ -110,7 +121,7 @@ class FinanceViewModel : ViewModel() {
             email = email,
             password = "",
             phoneNumber = "",
-            accounts = listOf(defaultMainAccount)
+            accounts = listOf(defaultMainAccount.copy(UserID = activeUid))
         )
         user = newUser
         syncUserToFirebase(newUser)
@@ -148,7 +159,7 @@ class FinanceViewModel : ViewModel() {
                         email = fallbackEmail,
                         password = "",
                         phoneNumber = "",
-                        accounts = cloudUser?.accounts?.ifEmpty { listOf(defaultMainAccount) } ?: listOf(defaultMainAccount)
+                        accounts = cloudUser?.accounts?.ifEmpty { listOf(defaultMainAccount.copy(UserID = activeUid)) } ?: listOf(defaultMainAccount.copy(UserID = activeUid))
                     )
                     user = newUser
                     firebaseRepo.pushUserToFirestore(newUser)
@@ -240,7 +251,7 @@ class FinanceViewModel : ViewModel() {
         val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         var currentAccounts = user.accounts
         if (currentAccounts.isEmpty()) {
-            currentAccounts = listOf(defaultMainAccount)
+            currentAccounts = listOf(defaultMainAccount.copy(UserID = activeUid))
         }
 
         val targetAccId = accountID.ifEmpty { currentAccounts.first().AccountID }
