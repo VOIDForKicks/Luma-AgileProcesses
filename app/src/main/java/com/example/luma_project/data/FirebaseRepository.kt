@@ -31,6 +31,22 @@ class FirebaseRepository {
         }
     }
 
+    suspend fun testFirestoreConnection(): String = withContext(Dispatchers.IO) {
+        return@withContext try {
+            val testData = mapOf(
+                "test" to true,
+                "timestamp" to System.currentTimeMillis(),
+                "message" to "Luma Firestore test connection"
+            )
+            firestoreDb?.collection("users")?.document("connection_test")?.set(testData)?.await()
+            Log.d(tag, "Firestore test connection successful!")
+            "SUCCESS: Firestore is connected and collection 'users' was created!"
+        } catch (e: Exception) {
+            Log.e(tag, "Firestore test connection error: ${e.message}", e)
+            "ERROR: Firestore write failed: ${e.message}"
+        }
+    }
+
     suspend fun pushUserToFirestore(user: User): Boolean = withContext(Dispatchers.IO) {
         val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (uid.isBlank()) {
