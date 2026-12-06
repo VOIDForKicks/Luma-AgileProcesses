@@ -102,14 +102,33 @@ class FinanceViewModel : ViewModel() {
             }
 
             val pushed = firebaseRepo.pushUserToFirestore(targetUser)
-            firebaseRepo.pushUserToRealtimeDatabase(targetUser)
-
             val testRes = firebaseRepo.testFirestoreConnection()
             withContext(Dispatchers.Main) {
                 if (pushed) {
                     onResult("SUCCESS: Saved user $activeUid to Firestore collection 'users'!")
                 } else {
                     onResult(testRes)
+                }
+            }
+        }
+    }
+
+    fun syncUserToFirebase(updatedUser: User = user) {
+        val activeUid = updatedUser.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (activeUid.isBlank()) return
+
+        val targetUser = updatedUser.copy(UserID = activeUid)
+        user = targetUser
+
+        isSyncingData = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                firebaseRepo.pushUserToFirestore(targetUser)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSyncingData = false
                 }
             }
         }
@@ -142,7 +161,6 @@ class FinanceViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val cloudUser = firebaseRepo.fetchUserFromFirestore(activeUid)
-                    ?: firebaseRepo.fetchUserFromRealtimeDatabase(activeUid)
 
                 withContext(Dispatchers.Main) {
                     if (cloudUser != null && cloudUser.accounts.isNotEmpty()) {
@@ -172,32 +190,9 @@ class FinanceViewModel : ViewModel() {
                         user = newUser
                         viewModelScope.launch(Dispatchers.IO) {
                             firebaseRepo.pushUserToFirestore(newUser)
-                            firebaseRepo.pushUserToRealtimeDatabase(newUser)
                         }
                     }
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                withContext(Dispatchers.Main) {
-                    isSyncingData = false
-                }
-            }
-        }
-    }
-
-    fun syncUserToFirebase(updatedUser: User = user) {
-        val activeUid = updatedUser.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
-        if (activeUid.isBlank()) return
-
-        val targetUser = updatedUser.copy(UserID = activeUid)
-        user = targetUser
-
-        isSyncingData = true
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                firebaseRepo.pushUserToFirestore(targetUser)
-                firebaseRepo.pushUserToRealtimeDatabase(targetUser)
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -562,7 +557,7 @@ class FinanceViewModel : ViewModel() {
             }
         } else {
             summaryTitle = "Budget Alert: High Expenses"
-            summaryText = geminiAnalysisText ?: "Expenses exceed income by €${String.format(Locale.US, "%.2f", abs(netBalance))}. Primary driver: ${topCategory?.categoryName ?: "General"}"
+            summaryText = geminiAnalysisText ?: "Expenses exceed income by €${String.format(Locale.US, "%.2f", abs(netBalance))}. Primaryदरপ্রdivider: ${topCategory?.categoryName ?: "General"}"
         }
 
         if (topCategory != null && topCategory.percentageOfTotal > 0.35f) {

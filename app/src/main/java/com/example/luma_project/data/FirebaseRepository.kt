@@ -2,7 +2,6 @@ package com.example.luma_project.data
 
 import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
@@ -13,15 +12,6 @@ import java.util.Date
 
 class FirebaseRepository {
     private val tag = "FirebaseRepository"
-
-    private val rtdbRef by lazy {
-        try {
-            FirebaseDatabase.getInstance().getReference("users")
-        } catch (e: Exception) {
-            Log.e(tag, "Realtime Database initialization error", e)
-            null
-        }
-    }
 
     private val firestoreDb by lazy {
         try {
@@ -104,33 +94,6 @@ class FirebaseRepository {
         }
     }
 
-    suspend fun pushUserToRealtimeDatabase(user: User): Boolean = withContext(Dispatchers.IO) {
-        val authUser = FirebaseAuth.getInstance().currentUser
-        val uid = user.UserID.ifBlank { authUser?.uid ?: "" }
-        if (uid.isBlank()) {
-            Log.w(tag, "pushUserToRealtimeDatabase skipped: UserID is blank")
-            return@withContext false
-        }
-
-        return@withContext try {
-            val userMap = userToMap(user.copy(UserID = uid))
-            val result = withTimeoutOrNull(10000) {
-                rtdbRef?.child(uid)?.setValue(userMap)?.await()
-                true
-            }
-            if (result == true) {
-                Log.d(tag, "Successfully saved user $uid to Realtime Database!")
-                true
-            } else {
-                Log.w(tag, "Realtime Database write timed out for $uid")
-                false
-            }
-        } catch (e: Exception) {
-            Log.e(tag, "Failed pushing user $uid to Realtime Database: ${e.message}", e)
-            false
-        }
-    }
-
     suspend fun fetchUserFromFirestore(userID: String): User? = withContext(Dispatchers.IO) {
         val uid = userID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         if (uid.isBlank()) return@withContext null
@@ -148,25 +111,6 @@ class FirebaseRepository {
             }
         } catch (e: Exception) {
             Log.e(tag, "Failed fetching user from Firestore: ${e.message}", e)
-            null
-        }
-    }
-
-    suspend fun fetchUserFromRealtimeDatabase(userID: String): User? = withContext(Dispatchers.IO) {
-        val uid = userID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
-        if (uid.isBlank()) return@withContext null
-
-        return@withContext try {
-            val snapshot = withTimeoutOrNull(8000) {
-                rtdbRef?.child(uid)?.get()?.await()
-            }
-            if (snapshot != null && snapshot.exists()) {
-                snapshot.getValue(User::class.java)
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            Log.e(tag, "Failed fetching user from Realtime Database: ${e.message}", e)
             null
         }
     }
