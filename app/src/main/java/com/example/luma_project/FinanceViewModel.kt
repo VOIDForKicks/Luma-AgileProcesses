@@ -12,7 +12,9 @@ import com.example.luma_project.data.Recurring
 import com.example.luma_project.data.Transaction
 import com.example.luma_project.data.User
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Date
 import java.util.Calendar
 import java.util.Locale
@@ -84,26 +86,32 @@ class FinanceViewModel : ViewModel() {
     )
 
     fun testFirestoreSync(onResult: (String) -> Unit) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val authUser = FirebaseAuth.getInstance().currentUser
             val activeUid = authUser?.uid ?: user.UserID
 
             if (activeUid.isBlank() || authUser == null) {
-                onResult("ERROR: Please log in or sign up first so Firebase Auth assigns your UID!")
+                withContext(Dispatchers.Main) {
+                    onResult("ERROR: Please log in or sign up first so Firebase Auth assigns your UID!")
+                }
                 return@launch
             }
 
             val targetUser = user.copy(UserID = activeUid)
-            user = targetUser
+            withContext(Dispatchers.Main) {
+                user = targetUser
+            }
 
             val pushed = firebaseRepo.pushUserToFirestore(targetUser)
             firebaseRepo.pushUserToRealtimeDatabase(targetUser)
 
-            if (pushed) {
-                onResult("SUCCESS: Saved user $activeUid to Firestore collection 'users'!")
-            } else {
-                val testRes = firebaseRepo.testFirestoreConnection()
-                onResult(testRes)
+            val testRes = firebaseRepo.testFirestoreConnection()
+            withContext(Dispatchers.Main) {
+                if (pushed) {
+                    onResult("SUCCESS: Saved user $activeUid to Firestore collection 'users'!")
+                } else {
+                    onResult(testRes)
+                }
             }
         }
     }
@@ -132,43 +140,49 @@ class FinanceViewModel : ViewModel() {
         if (activeUid.isBlank()) return
 
         isSyncingData = true
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 val cloudUser = firebaseRepo.fetchUserFromFirestore(activeUid)
                     ?: firebaseRepo.fetchUserFromRealtimeDatabase(activeUid)
 
-                if (cloudUser != null && cloudUser.accounts.isNotEmpty()) {
-                    val resolvedName = cloudUser.uName.ifBlank {
-                        fallbackName.ifBlank {
+                withContext(Dispatchers.Main) {
+                    if (cloudUser != null && cloudUser.accounts.isNotEmpty()) {
+                        val resolvedName = cloudUser.uName.ifBlank {
+                            fallbackName.ifBlank {
+                                if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@").replaceFirstChar { it.uppercase() } else "Luma User"
+                            }
+                        }
+                        val resolvedEmail = cloudUser.email.ifBlank { fallbackEmail }
+                        user = cloudUser.copy(
+                            UserID = activeUid,
+                            uName = resolvedName,
+                            email = resolvedEmail
+                        )
+                    } else {
+                        val defaultName = fallbackName.ifBlank {
                             if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@").replaceFirstChar { it.uppercase() } else "Luma User"
                         }
+                        val newUser = User(
+                            UserID = activeUid,
+                            uName = defaultName,
+                            email = fallbackEmail,
+                            password = "",
+                            phoneNumber = "",
+                            accounts = cloudUser?.accounts?.ifEmpty { listOf(defaultMainAccount.copy(UserID = activeUid)) } ?: listOf(defaultMainAccount.copy(UserID = activeUid))
+                        )
+                        user = newUser
+                        viewModelScope.launch(Dispatchers.IO) {
+                            firebaseRepo.pushUserToFirestore(newUser)
+                            firebaseRepo.pushUserToRealtimeDatabase(newUser)
+                        }
                     }
-                    val resolvedEmail = cloudUser.email.ifBlank { fallbackEmail }
-                    user = cloudUser.copy(
-                        UserID = activeUid,
-                        uName = resolvedName,
-                        email = resolvedEmail
-                    )
-                } else {
-                    val defaultName = fallbackName.ifBlank {
-                        if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@").replaceFirstChar { it.uppercase() } else "Luma User"
-                    }
-                    val newUser = User(
-                        UserID = activeUid,
-                        uName = defaultName,
-                        email = fallbackEmail,
-                        password = "",
-                        phoneNumber = "",
-                        accounts = cloudUser?.accounts?.ifEmpty { listOf(defaultMainAccount.copy(UserID = activeUid)) } ?: listOf(defaultMainAccount.copy(UserID = activeUid))
-                    )
-                    user = newUser
-                    firebaseRepo.pushUserToFirestore(newUser)
-                    firebaseRepo.pushUserToRealtimeDatabase(newUser)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                isSyncingData = false
+                withContext(Dispatchers.Main) {
+                    isSyncingData = false
+                }
             }
         }
     }
@@ -181,14 +195,16 @@ class FinanceViewModel : ViewModel() {
         user = targetUser
 
         isSyncingData = true
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 firebaseRepo.pushUserToFirestore(targetUser)
                 firebaseRepo.pushUserToRealtimeDatabase(targetUser)
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                isSyncingData = false
+                withContext(Dispatchers.Main) {
+                    isSyncingData = false
+                }
             }
         }
     }
