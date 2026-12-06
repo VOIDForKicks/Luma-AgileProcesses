@@ -14,6 +14,7 @@ import com.example.luma_project.data.User
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.util.Date
 import java.util.Calendar
@@ -87,16 +88,20 @@ class FinanceViewModel : ViewModel() {
 
     fun testFirestoreSync(onResult: (String) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val authUser = FirebaseAuth.getInstance().currentUser
-            val activeUid = authUser?.uid ?: user.UserID
-
-            if (activeUid.isBlank() || authUser == null) {
-                withContext(Dispatchers.Main) {
-                    onResult("ERROR: Please log in or sign up first so Firebase Auth assigns your UID!")
+            var authUser = FirebaseAuth.getInstance().currentUser
+            if (authUser == null) {
+                try {
+                    val authResult = FirebaseAuth.getInstance().signInAnonymously().await()
+                    authUser = authResult.user
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        onResult("ERROR: Auth failed: ${e.localizedMessage}")
+                    }
+                    return@launch
                 }
-                return@launch
             }
 
+            val activeUid = authUser?.uid ?: "test_user_01"
             val targetUser = user.copy(UserID = activeUid)
             withContext(Dispatchers.Main) {
                 user = targetUser
