@@ -1,9 +1,12 @@
 package com.example.luma_project.data
 
 import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
+import java.util.Date
 
 class FirebaseRepository {
     private val tag = "FirebaseRepository"
@@ -12,7 +15,7 @@ class FirebaseRepository {
         try {
             FirebaseDatabase.getInstance().getReference("users")
         } catch (e: Exception) {
-            Log.e(tag, "Realtime Database initialization error: ${e.message}")
+            Log.e(tag, "Realtime Database initialization error", e)
             null
         }
     }
@@ -21,56 +24,172 @@ class FirebaseRepository {
         try {
             FirebaseFirestore.getInstance()
         } catch (e: Exception) {
-            Log.e(tag, "Firestore initialization error: ${e.message}")
+            Log.e(tag, "Firestore initialization error", e)
             null
         }
     }
 
-    suspend fun pushUserToRealtimeDatabase(user: User) {
-        if (user.UserID.isEmpty()) return
+    suspend fun pushUserToFirestore(user: User) {
+        val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (uid.isBlank()) {
+            Log.w(tag, "pushUserToFirestore skipped: UserID is blank")
+            return
+        }
+
         try {
-            rtdbRef?.child(user.UserID)?.setValue(user)?.await()
+            val userMap = userToMap(user.copy(UserID = uid))
+            firestoreDb?.collection("users")?.document(uid)?.set(userMap, SetOptions.merge())?.await()
+            Log.d(tag, "Successfully saved user $uid to Firestore!")
         } catch (e: Exception) {
-            Log.e(tag, "Failed pushing user to Realtime Database: ${e.message}")
+            Log.e(tag, "Failed pushing user $uid to Firestore: ${e.message}", e)
         }
     }
 
-    suspend fun pushUserToFirestore(user: User) {
-        if (user.UserID.isEmpty()) return
+    suspend fun pushUserToRealtimeDatabase(user: User) {
+        val uid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (uid.isBlank()) {
+            Log.w(tag, "pushUserToRealtimeDatabase skipped: UserID is blank")
+            return
+        }
+
         try {
-            firestoreDb?.collection("users")?.document(user.UserID)?.set(user)?.await()
+            val userMap = userToMap(user.copy(UserID = uid))
+            rtdbRef?.child(uid)?.setValue(userMap)?.await()
+            Log.d(tag, "Successfully saved user $uid to Realtime Database!")
         } catch (e: Exception) {
-            Log.e(tag, "Failed pushing user to Firestore: ${e.message}")
+            Log.e(tag, "Failed pushing user $uid to Realtime Database: ${e.message}", e)
         }
     }
 
     suspend fun fetchUserFromFirestore(userID: String): User? {
-        if (userID.isEmpty()) return null
+        val uid = userID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (uid.isBlank()) return null
+
         return try {
-            val doc = firestoreDb?.collection("users")?.document(userID)?.get()?.await()
+            val doc = firestoreDb?.collection("users")?.document(uid)?.get()?.await()
             if (doc != null && doc.exists()) {
-                doc.toObject(User::class.java)
+                val data = doc.data
+                if (data != null) mapToUser(data) else doc.toObject(User::class.java)
             } else {
                 null
             }
         } catch (e: Exception) {
-            Log.e(tag, "Failed fetching user from Firestore: ${e.message}")
+            Log.e(tag, "Failed fetching user from Firestore: ${e.message}", e)
             null
         }
     }
 
     suspend fun fetchUserFromRealtimeDatabase(userID: String): User? {
-        if (userID.isEmpty()) return null
+        val uid = userID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (uid.isBlank()) return null
+
         return try {
-            val snapshot = rtdbRef?.child(userID)?.get()?.await()
+            val snapshot = rtdbRef?.child(uid)?.get()?.await()
             if (snapshot != null && snapshot.exists()) {
                 snapshot.getValue(User::class.java)
             } else {
                 null
             }
         } catch (e: Exception) {
-            Log.e(tag, "Failed fetching user from Realtime Database: ${e.message}")
+            Log.e(tag, "Failed fetching user from Realtime Database: ${e.message}", e)
             null
         }
+    }
+
+    private fun userToMap(user: User): Map<String, Any?> {
+        return mapOf(
+            "userID" to user.UserID,
+            "uName" to user.uName,
+            "email" to user.email,
+            "password" to user.password,
+            "phoneNumber" to user.phoneNumber,
+            "accounts" to user.accounts.map { acc ->
+                mapOf(
+                    "accountID" to acc.AccountID,
+                    "userID" to acc.UserID,
+                    "aType" to acc.aType,
+                    "aName" to acc.aName,
+                    "balance" to acc.Balance,
+                    "income" to acc.Income,
+                    "expenditure" to acc.Expenditure,
+                    "jointUserEmail" to acc.jointUserEmail,
+                    "transactions" to acc.transactions.map { tx ->
+                        mapOf(
+                            "transactionID" to tx.transactionID,
+                            "userID" to tx.userID,
+                            "title" to tx.title,
+                            "amount" to tx.amount,
+                            "catagory" to tx.catagory,
+                            "isExpense" to tx.isExpense,
+                            "accountID" to tx.accountID,
+                            "recurringID" to tx.recurringID,
+                            "day" to tx.day,
+                            "month" to tx.month,
+                            "recurring" to tx.recurring?.let { rec ->
+                                mapOf(
+                                    "recurringID" to rec.recurringID,
+                                    "isRecurring" to rec.isRecurring,
+                                    "startDate" to rec.startDate?.time,
+                                    "frequency" to rec.frequency
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun mapToUser(map: Map<String, Any?>): User {
+        val accountsList = (map["accounts"] as? List<Map<String, Any?>>)?.map { accMap ->
+            val txList = (accMap["transactions"] as? List<Map<String, Any?>>)?.map { txMap ->
+                val recMap = txMap["recurring"] as? Map<String, Any?>
+                val recurring = if (recMap != null) {
+                    val startMillis = (recMap["startDate"] as? Long) ?: System.currentTimeMillis()
+                    Recurring(
+                        recurringID = (recMap["recurringID"] as? String).orEmpty(),
+                        isRecurring = (recMap["isRecurring"] as? Boolean) ?: false,
+                        startDate = Date(startMillis),
+                        frequency = (recMap["frequency"] as? String).orEmpty()
+                    )
+                } else null
+
+                Transaction(
+                    transactionID = (txMap["transactionID"] as? String).orEmpty(),
+                    userID = (txMap["userID"] as? String).orEmpty(),
+                    title = (txMap["title"] as? String).orEmpty(),
+                    amount = (txMap["amount"] as? Number)?.toDouble() ?: 0.0,
+                    catagory = (txMap["catagory"] as? String).orEmpty(),
+                    isExpense = (txMap["isExpense"] as? Boolean) ?: false,
+                    accountID = (txMap["accountID"] as? String).orEmpty(),
+                    recurringID = (txMap["recurringID"] as? String).orEmpty(),
+                    day = (txMap["day"] as? Number)?.toInt() ?: 1,
+                    month = (txMap["month"] as? String) ?: "Oct",
+                    recurring = recurring
+                )
+            }.orEmpty()
+
+            Account(
+                AccountID = (accMap["accountID"] as? String).orEmpty(),
+                UserID = (accMap["userID"] as? String).orEmpty(),
+                aType = (accMap["aType"] as? String).orEmpty(),
+                aName = (accMap["aName"] as? String).orEmpty(),
+                Balance = (accMap["balance"] as? Number)?.toDouble() ?: 0.0,
+                Income = (accMap["income"] as? Number)?.toDouble() ?: 0.0,
+                Expenditure = (accMap["expenditure"] as? Number)?.toDouble() ?: 0.0,
+                jointUserEmail = (accMap["jointUserEmail"] as? String).orEmpty(),
+                transactions = txList
+            )
+        }.orEmpty()
+
+        return User(
+            UserID = (map["userID"] as? String).orEmpty(),
+            uName = (map["uName"] as? String).orEmpty(),
+            password = (map["password"] as? String).orEmpty(),
+            email = (map["email"] as? String).orEmpty(),
+            phoneNumber = (map["phoneNumber"] as? String).orEmpty(),
+            accounts = accountsList
+        )
     }
 }
