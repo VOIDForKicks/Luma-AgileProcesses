@@ -44,6 +44,7 @@ data class PieSliceData(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InsightsScreen(
+
     viewModel: FinanceViewModel,
     onNavigateToIncome: () -> Unit = {},
     onNavigateToExpenses: () -> Unit = {},
@@ -57,6 +58,12 @@ fun InsightsScreen(
 
     var aiInsight by remember(viewModel.geminiAnalysisText) {
         mutableStateOf(viewModel.generateAiSpendingInsights())
+    }
+
+    var insightText: String? by remember{mutableStateOf("Loading...")}
+
+    LaunchedEffect(Unit) {
+        insightText = AIInsights.genInsights(true)
     }
 
     val currentMonthName = viewModel.currentMonthNames.getOrElse((viewModel.selectedMonth - 1).coerceIn(0, 11)) { "Jun" }
@@ -135,15 +142,6 @@ fun InsightsScreen(
                         fontWeight = FontWeight.Bold,
                         color = textPrimary
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                            tint = textPrimary
-                        )
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -238,9 +236,6 @@ fun InsightsScreen(
                                 if (dayStr.isNotEmpty()) {
                                     val dayNum = dayStr.toInt()
                                     val isSelected = dayNum == viewModel.selectedDay
-                                    val hasTransactionsOnDay = viewModel.user.accounts.flatMap { it.transactions }.any {
-                                        it.day == dayNum && it.month.equals(currentMonthName, ignoreCase = true)
-                                    }
 
                                     Box(
                                         modifier = Modifier
@@ -255,28 +250,12 @@ fun InsightsScreen(
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                text = dayStr,
-                                                fontSize = 13.sp,
-                                                color = if (isSelected) Color.White else textPrimary,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                            if (hasTransactionsOnDay) {
-                                                Spacer(modifier = Modifier.height(1.dp))
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(4.dp)
-                                                        .background(
-                                                            color = if (isSelected) Color.White else primaryPurple,
-                                                            shape = CircleShape
-                                                        )
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            text = dayStr,
+                                            fontSize = 13.sp,
+                                            color = if (isSelected) Color.White else textPrimary,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        )
                                     }
                                 } else {
                                     Spacer(modifier = Modifier.size(32.dp))
@@ -389,72 +368,21 @@ fun InsightsScreen(
                             )
                         }
                     } else {
-                        Text(
-                            text = aiInsight.summaryText,
-                            fontSize = 14.sp,
-                            color = textPrimary,
-                            lineHeight = 20.sp
-                        )
-                    }
-
-                    if (aiInsight.tips.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = "AI Smart Tips",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textPrimary
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        aiInsight.tips.forEach { tip ->
-                            Row(
-                                modifier = Modifier.padding(vertical = 3.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Text(text = "• ", color = primaryPurple, fontWeight = FontWeight.Bold)
-                                Text(text = tip, fontSize = 13.sp, color = textSecondary, lineHeight = 18.sp)
-                            }
+                        insightText?.let {
+                            Text(
+                                text = it,
+                                fontSize = 14.sp,
+                                color = textPrimary,
+                                lineHeight = 20.sp
+                            )
                         }
                     }
+
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // AI Re-Analyze Button
-            Button(
-                onClick = {
-                    viewModel.analyzeSpendingWithGemini()
-                    aiInsight = viewModel.generateAiSpendingInsights()
-                },
-                enabled = !viewModel.isGeminiLoading,
-                colors = ButtonDefaults.buttonColors(containerColor = primaryPurple),
-                shape = RoundedCornerShape(50.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = if (viewModel.isGeminiLoading) "Analyzing with Gemini..." else "Ask Gemini AI",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
 
             // Income and Expenses Access Buttons
             Row(
