@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -174,20 +175,11 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
 
+                                            // Send verification in background without blocking login
                                             createdUser?.sendEmailVerification()
-                                                ?.addOnCompleteListener { emailTask ->
-                                                    if (emailTask.isSuccessful) {
-                                                        verificationEmail = email.trim()
-                                                        currentScreen = "verifyEmail"
-                                                    } else {
-                                                        Toast.makeText(
-                                                            this@MainActivity,
-                                                            emailTask.exception?.message
-                                                                ?: "Could not send verification email",
-                                                            Toast.LENGTH_LONG
-                                                        ).show()
-                                                    }
-                                                }
+
+                                            Toast.makeText(this@MainActivity, "Account created successfully!", Toast.LENGTH_SHORT).show()
+                                            currentScreen = "home"
                                         } else {
                                             Toast.makeText(
                                                 this@MainActivity,
@@ -221,18 +213,8 @@ class MainActivity : ComponentActivity() {
                                                     fallbackName = user.displayName ?: email.trim().substringBefore("@")
                                                 )
                                             }
-
-                                            user?.reload()
-                                                ?.addOnCompleteListener { reloadTask ->
-                                                    if (reloadTask.isSuccessful &&
-                                                        auth.currentUser?.isEmailVerified == true
-                                                    ) {
-                                                        currentScreen = "home"
-                                                    } else {
-                                                        verificationEmail = email.trim()
-                                                        currentScreen = "verifyEmail"
-                                                    }
-                                                }
+                                            Toast.makeText(this@MainActivity, "Logged in successfully!", Toast.LENGTH_SHORT).show()
+                                            currentScreen = "home"
                                         } else {
                                             Toast.makeText(
                                                 this@MainActivity,
@@ -267,25 +249,11 @@ class MainActivity : ComponentActivity() {
                                 Spacer(modifier = Modifier.height(24.dp))
 
                                 Button(
-                                    onClick = {
-                                        auth?.currentUser?.reload()
-                                            ?.addOnCompleteListener { task ->
-                                                if (task.isSuccessful &&
-                                                    auth.currentUser?.isEmailVerified == true
-                                                ) {
-                                                    currentScreen = "home"
-                                                } else {
-                                                    Toast.makeText(
-                                                        this@MainActivity,
-                                                        "Your email has not been verified yet.",
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
-                                                }
-                                            }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
+                                    onClick = { currentScreen = "home" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                 ) {
-                                    Text("I've verified my email")
+                                    Text("Continue to App")
                                 }
 
                                 Spacer(modifier = Modifier.height(8.dp))
