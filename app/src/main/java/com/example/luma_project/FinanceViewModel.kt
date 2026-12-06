@@ -37,10 +37,6 @@ class FinanceViewModel : ViewModel() {
     private val today = Calendar.getInstance()
     val currentMonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-    val profileCreationYear = 2025
-    val profileCreationMonth = 1
-    val profileCreationDay = 1
-
     var selectedYear by mutableStateOf(today.get(Calendar.YEAR))
     var selectedMonth by mutableStateOf(today.get(Calendar.MONTH) + 1) // 1-based (1 = Jan, 12 = Dec)
     var selectedDay by mutableStateOf(today.get(Calendar.DAY_OF_MONTH))
@@ -159,6 +155,22 @@ class FinanceViewModel : ViewModel() {
             transactions = emptyList()
         )
         user = user.copy(accounts = user.accounts + newAccount)
+        syncUserToFirebase(user)
+    }
+
+    fun updateAccount(accountID: String, name: String, type: String, balance: Double) {
+        val updatedAccounts = user.accounts.map { acc ->
+            if (acc.AccountID == accountID) {
+                acc.copy(
+                    aName = name.ifBlank { acc.aName },
+                    aType = type.ifBlank { acc.aType },
+                    Balance = balance
+                )
+            } else {
+                acc
+            }
+        }
+        user = user.copy(accounts = updatedAccounts)
         syncUserToFirebase(user)
     }
 

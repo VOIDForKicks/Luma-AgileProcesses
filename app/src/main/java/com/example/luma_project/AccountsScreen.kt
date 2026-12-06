@@ -2,6 +2,7 @@ package com.example.luma_project
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,9 +51,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.luma_project.data.Account
 import java.util.Locale
-
-data class Account(val name: String, val balance: String)
 
 private val CardBorder = Color(0xFFCAC4D0)
 private val AvatarBackground = Color(0xFFE8DEF8)
@@ -67,19 +68,21 @@ fun AccountsScreen(
     onNavigate: (String) -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var selectedAccountToEdit by remember { mutableStateOf<Account?>(null) }
+
     var accountNameInput by remember { mutableStateOf("") }
     var accountTypeInput by remember { mutableStateOf("Checking") }
     var balanceInput by remember { mutableStateOf("") }
+
+    var editNameInput by remember { mutableStateOf("") }
+    var editTypeInput by remember { mutableStateOf("") }
+    var editBalanceInput by remember { mutableStateOf("") }
 
     val displayNetWorth = viewModel?.let {
         String.format(Locale.US, "€%,.2f", it.netWorth)
     } ?: netWorth
 
-    val displayAccounts = viewModel?.let { vm ->
-        vm.user.accounts.map { acc ->
-            Account(acc.aName, String.format(Locale.US, "€%,.2f", acc.Balance))
-        }
-    } ?: accounts
+    val displayAccounts = viewModel?.user?.accounts ?: accounts
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -123,12 +126,21 @@ fun AccountsScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     items(displayAccounts) { account ->
-                        AccountCard(account)
+                        AccountCard(
+                            account = account,
+                            onEditClick = {
+                                selectedAccountToEdit = account
+                                editNameInput = account.aName
+                                editTypeInput = account.aType
+                                editBalanceInput = String.format(Locale.US, "%.2f", account.Balance)
+                            }
+                        )
                     }
                 }
             }
         }
 
+        // Add Account Dialog
         if (showAddDialog) {
             AlertDialog(
                 onDismissRequest = { showAddDialog = false },
@@ -200,6 +212,66 @@ fun AccountsScreen(
                 }
             )
         }
+
+        // Edit Account Dialog
+        selectedAccountToEdit?.let { targetAcc ->
+            AlertDialog(
+                onDismissRequest = { selectedAccountToEdit = null },
+                title = { Text("Edit Account Balance & Details") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = editNameInput,
+                            onValueChange = { editNameInput = it },
+                            label = { Text("Account Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = editTypeInput,
+                            onValueChange = { editTypeInput = it },
+                            label = { Text("Account Type") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = editBalanceInput,
+                            onValueChange = { editBalanceInput = it },
+                            label = { Text("Account Amount / Balance (€)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val newBalance = editBalanceInput.toDoubleOrNull() ?: targetAcc.Balance
+                            if (viewModel != null) {
+                                viewModel.updateAccount(
+                                    accountID = targetAcc.AccountID,
+                                    name = editNameInput.trim(),
+                                    type = editTypeInput.trim(),
+                                    balance = newBalance
+                                )
+                            }
+                            selectedAccountToEdit = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text("Save Changes")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { selectedAccountToEdit = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -254,9 +326,16 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
 }
 
 @Composable
-private fun AccountCard(account: Account) {
+private fun AccountCard(
+    account: Account,
+    onEditClick: () -> Unit
+) {
+    val formattedBalance = String.format(Locale.US, "€%,.2f", account.Balance)
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onEditClick() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, CardBorder),
@@ -266,33 +345,50 @@ private fun AccountCard(account: Account) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(AvatarBackground, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = account.name.firstOrNull()?.uppercase() ?: "",
-                    color = AvatarText,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(AvatarBackground, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = account.aName.firstOrNull()?.uppercase() ?: "",
+                        color = AvatarText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+
+                Column(modifier = Modifier.padding(start = 16.dp)) {
+                    Text(
+                        text = account.aName,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = account.aType,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = formattedBalance,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
 
-            Column(modifier = Modifier.padding(start = 16.dp)) {
-                Text(
-                    text = account.name,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = account.balance,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 4.dp),
+            IconButton(onClick = onEditClick) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Edit Account",
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -303,9 +399,6 @@ private fun AccountCard(account: Account) {
 @Composable
 private fun AccountsScreenPreview() {
     MaterialTheme {
-        AccountsScreen(
-            netWorth = "123,456",
-            accounts = List(5) { Account("Account Name", "12,345") },
-        )
+        AccountsScreen()
     }
 }
