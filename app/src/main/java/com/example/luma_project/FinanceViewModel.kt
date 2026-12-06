@@ -45,6 +45,12 @@ class FinanceViewModel : ViewModel() {
     var isGeminiLoading by mutableStateOf(false)
     var geminiAnalysisText by mutableStateOf<String?>(null)
 
+    var isDarkMode by mutableStateOf(false)
+
+    fun toggleDarkMode() {
+        isDarkMode = !isDarkMode
+    }
+
     private val firebaseRepo = FirebaseRepository()
     var isSyncingData by mutableStateOf(false)
 

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
@@ -74,6 +75,8 @@ private val RedSignOut = Color(0xFFC62828)
 fun ProfileScreen(
     userName: String = "Luma User",
     userEmail: String = "user@example.com",
+    isDarkMode: Boolean = false,
+    onToggleDarkMode: () -> Unit = {},
     onUpdateUserInfo: (String, String) -> Unit = { _, _ -> },
     onSignOut: () -> Unit = {},
     onBackClick: () -> Unit = {},
@@ -102,7 +105,7 @@ fun ProfileScreen(
                         text = "Profile & Settings",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 },
                 navigationIcon = {
@@ -110,22 +113,22 @@ fun ProfileScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = "Back",
-                            tint = TextPrimary
+                            tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
         bottomBar = {
             AppBottomBar("home", onNavigate)
         },
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
@@ -154,7 +157,7 @@ fun ProfileScreen(
                 text = userName,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -172,6 +175,20 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                ProfileOptionCard(
+                    icon = Icons.Outlined.DarkMode,
+                    title = "Dark Theme",
+                    subtitle = if (isDarkMode) "Dark mode enabled" else "Light mode active",
+                    trailing = {
+                        Switch(
+                            checked = isDarkMode,
+                            onCheckedChange = { onToggleDarkMode() },
+                            colors = SwitchDefaults.colors(checkedThumbColor = PurpleAccent)
+                        )
+                    },
+                    onClick = onToggleDarkMode
+                )
+
                 ProfileOptionCard(
                     icon = Icons.Outlined.Person,
                     title = "Account Details",
@@ -352,13 +369,26 @@ fun ProfileScreen(
             )
         }
 
-        // 4. Preferences Dialog (Currency)
+        // 4. Preferences Dialog (Currency & Dark Mode)
         if (showPreferencesDialog) {
             AlertDialog(
                 onDismissRequest = { showPreferencesDialog = false },
                 title = { Text("App Preferences") },
                 text = {
                     Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Dark Mode Theme", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Switch(
+                                checked = isDarkMode,
+                                onCheckedChange = { onToggleDarkMode() },
+                                colors = SwitchDefaults.colors(checkedThumbColor = PurpleAccent)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
                         Text("Select Currency Symbol:", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(modifier = Modifier.height(8.dp))
                         listOf("EUR (€)", "USD ($)", "GBP (£)").forEach { cur ->
@@ -377,7 +407,7 @@ fun ProfileScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showPreferencesDialog = false }) {
-                        Text("Cancel")
+                        Text("Close")
                     }
                 }
             )
@@ -438,6 +468,7 @@ private fun ProfileOptionCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Card(
@@ -445,13 +476,13 @@ private fun ProfileOptionCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBg),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, BorderColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -477,7 +508,7 @@ private fun ProfileOptionCard(
                     text = title,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = subtitle,
@@ -487,12 +518,16 @@ private fun ProfileOptionCard(
                 )
             }
 
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = null,
-                tint = TextGrey,
-                modifier = Modifier.size(20.dp)
-            )
+            if (trailing != null) {
+                trailing()
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = TextGrey,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

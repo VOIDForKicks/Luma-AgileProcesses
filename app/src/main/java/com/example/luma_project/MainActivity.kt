@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.luma_project.ui.theme.LumaProjectTheme
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
@@ -49,10 +50,11 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme {
+            val viewModel: FinanceViewModel = viewModel()
+            val currentUser = auth?.currentUser
+
+            LumaProjectTheme(darkTheme = viewModel.isDarkMode) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    val viewModel: FinanceViewModel = viewModel()
-                    val currentUser = auth?.currentUser
 
                     // Sync user data from Firebase when user signs in
                     LaunchedEffect(currentUser) {
@@ -365,6 +367,8 @@ class MainActivity : ComponentActivity() {
                             "profile" -> ProfileScreen(
                                 userName = viewModel.user.uName,
                                 userEmail = auth?.currentUser?.email ?: viewModel.user.email,
+                                isDarkMode = viewModel.isDarkMode,
+                                onToggleDarkMode = { viewModel.toggleDarkMode() },
                                 onUpdateUserInfo = { newName, newEmail ->
                                     viewModel.user = viewModel.user.copy(uName = newName, email = newEmail)
                                     viewModel.syncUserToFirebase()
