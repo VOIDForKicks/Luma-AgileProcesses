@@ -11,6 +11,7 @@ import com.example.luma_project.data.FirebaseRepository
 import com.example.luma_project.data.Recurring
 import com.example.luma_project.data.Transaction
 import com.example.luma_project.data.User
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Calendar
@@ -73,36 +74,48 @@ class FinanceViewModel : ViewModel() {
 
     var user by mutableStateOf(
         User(
-            UserID = "",
-            uName = "Luma User",
+            UserID = FirebaseAuth.getInstance().currentUser?.uid ?: "",
+            uName = FirebaseAuth.getInstance().currentUser?.displayName ?: "Luma User",
             password = "",
-            email = "john@example.com",
-            phoneNumber = "1234567890",
+            email = FirebaseAuth.getInstance().currentUser?.email ?: "john@example.com",
+            phoneNumber = "",
             accounts = listOf(defaultMainAccount)
         )
     )
 
     fun loadUserData(userId: String, fallbackEmail: String = "", fallbackName: String = "") {
-        if (userId.isBlank()) return
+        val activeUid = userId.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (activeUid.isBlank()) return
+
         isSyncingData = true
         viewModelScope.launch {
             try {
-                val cloudUser = firebaseRepo.fetchUserFromFirestore(userId)
-                    ?: firebaseRepo.fetchUserFromRealtimeDatabase(userId)
+                val cloudUser = firebaseRepo.fetchUserFromFirestore(activeUid)
+                    ?: firebaseRepo.fetchUserFromRealtimeDatabase(activeUid)
 
                 if (cloudUser != null) {
-                    user = cloudUser.copy(UserID = userId)
+                    val resolvedName = cloudUser.uName.ifBlank {
+                        fallbackName.ifBlank {
+                            if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@").replaceFirstChar { it.uppercase() } else "Luma User"
+                        }
+                    }
+                    val resolvedEmail = cloudUser.email.ifBlank { fallbackEmail }
+                    user = cloudUser.copy(
+                        UserID = activeUid,
+                        uName = resolvedName,
+                        email = resolvedEmail
+                    )
                 } else {
                     val defaultName = fallbackName.ifBlank {
-                        if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@") else "Luma User"
+                        if (fallbackEmail.contains("@")) fallbackEmail.substringBefore("@").replaceFirstChar { it.uppercase() } else "Luma User"
                     }
                     val newUser = User(
-                        UserID = userId,
+                        UserID = activeUid,
                         uName = defaultName,
                         email = fallbackEmail,
                         password = "",
                         phoneNumber = "",
-                        accounts = emptyList()
+                        accounts = listOf(defaultMainAccount)
                     )
                     user = newUser
                     firebaseRepo.pushUserToFirestore(newUser)
@@ -117,12 +130,17 @@ class FinanceViewModel : ViewModel() {
     }
 
     fun syncUserToFirebase(updatedUser: User = user) {
-        if (updatedUser.UserID.isBlank()) return
+        val activeUid = updatedUser.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        if (activeUid.isBlank()) return
+
+        val targetUser = updatedUser.copy(UserID = activeUid)
+        user = targetUser
+
         isSyncingData = true
         viewModelScope.launch {
             try {
-                firebaseRepo.pushUserToFirestore(updatedUser)
-                firebaseRepo.pushUserToRealtimeDatabase(updatedUser)
+                firebaseRepo.pushUserToFirestore(targetUser)
+                firebaseRepo.pushUserToRealtimeDatabase(targetUser)
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -143,9 +161,10 @@ class FinanceViewModel : ViewModel() {
     }
 
     fun addAccount(name: String, type: String, initialBalance: Double, jointUserEmail: String = "") {
+        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         val newAccount = Account(
             AccountID = UUID.randomUUID().toString(),
-            UserID = user.UserID,
+            UserID = activeUid,
             aType = type,
             aName = name,
             Balance = initialBalance,
@@ -154,11 +173,12 @@ class FinanceViewModel : ViewModel() {
             jointUserEmail = jointUserEmail,
             transactions = emptyList()
         )
-        user = user.copy(accounts = user.accounts + newAccount)
+        user = user.copy(UserID = activeUid, accounts = user.accounts + newAccount)
         syncUserToFirebase(user)
     }
 
     fun updateAccount(accountID: String, name: String, type: String, balance: Double) {
+        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         val updatedAccounts = user.accounts.map { acc ->
             if (acc.AccountID == accountID) {
                 acc.copy(
@@ -170,7 +190,7 @@ class FinanceViewModel : ViewModel() {
                 acc
             }
         }
-        user = user.copy(accounts = updatedAccounts)
+        user = user.copy(UserID = activeUid, accounts = updatedAccounts)
         syncUserToFirebase(user)
     }
 
@@ -184,6 +204,7 @@ class FinanceViewModel : ViewModel() {
         month: String = currentMonthNames[today.get(Calendar.MONTH)],
         recurring: Recurring? = null
     ) {
+        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
         var currentAccounts = user.accounts
         if (currentAccounts.isEmpty()) {
             currentAccounts = listOf(defaultMainAccount)
@@ -196,7 +217,7 @@ class FinanceViewModel : ViewModel() {
 
         val newTx = Transaction(
             transactionID = UUID.randomUUID().toString(),
-            userID = user.UserID,
+            userID = activeUid,
             title = title,
             amount = finalAmount,
             catagory = category,
@@ -234,7 +255,7 @@ class FinanceViewModel : ViewModel() {
                 acc
             }
         }
-        user = user.copy(accounts = updatedAccounts)
+        user = user.copy(UserID = activeUid, accounts = updatedAccounts)
         syncUserToFirebase(user)
     }
 
