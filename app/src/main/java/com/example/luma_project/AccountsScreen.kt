@@ -1,5 +1,6 @@
 package com.example.luma_project
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Edit
@@ -29,12 +31,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -67,7 +73,9 @@ fun AccountsScreen(
     onBackClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
 ) {
+    val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var showTransferDialog by remember { mutableStateOf(false) }
     var selectedAccountToEdit by remember { mutableStateOf<Account?>(null) }
 
     var accountNameInput by remember { mutableStateOf("") }
@@ -78,25 +86,44 @@ fun AccountsScreen(
     var editTypeInput by remember { mutableStateOf("") }
     var editBalanceInput by remember { mutableStateOf("") }
 
+    val displayAccounts = viewModel?.user?.accounts ?: accounts
+
+    var fromAccountIndex by remember { mutableStateOf(0) }
+    var toAccountIndex by remember { mutableStateOf(if (displayAccounts.size > 1) 1 else 0) }
+    var transferAmountInput by remember { mutableStateOf("") }
+
     val displayNetWorth = viewModel?.let {
         String.format(Locale.US, "€%,.2f", it.netWorth)
     } ?: netWorth
-
-    val displayAccounts = viewModel?.user?.accounts ?: accounts
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = { AppBottomBar("accounts", onNavigate) },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = "Add Account"
-                )
+                if (displayAccounts.size >= 2) {
+                    ExtendedFloatingActionButton(
+                        onClick = { showTransferDialog = true },
+                        containerColor = Color(0xFF2E7D32),
+                        contentColor = Color.White,
+                        icon = { Icon(Icons.AutoMirrored.Outlined.CompareArrows, contentDescription = "Transfer") },
+                        text = { Text("Transfer", fontWeight = FontWeight.Bold) }
+                    )
+                }
+
+                FloatingActionButton(
+                    onClick = { showAddDialog = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Color.White
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = "Add Account"
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -106,7 +133,17 @@ fun AccountsScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
         ) {
-            Header(netWorth = displayNetWorth, onBackClick = onBackClick)
+            Header(
+                netWorth = displayNetWorth,
+                onBackClick = onBackClick,
+                onTransferClick = {
+                    if (displayAccounts.size >= 2) {
+                        showTransferDialog = true
+                    } else {
+                        Toast.makeText(context, "Add at least 2 accounts to transfer funds", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
 
             if (displayAccounts.isEmpty()) {
                 Box(
@@ -272,11 +309,123 @@ fun AccountsScreen(
                 }
             )
         }
+
+        // Transfer Money Dialog
+        if (showTransferDialog && displayAccounts.size >= 2) {
+            val fromAcc = displayAccounts.getOrNull(fromAccountIndex) ?: displayAccounts.first()
+            val toAcc = displayAccounts.getOrNull(toAccountIndex) ?: displayAccounts.last()
+
+            AlertDialog(
+                onDismissRequest = { showTransferDialog = false },
+                title = { Text("Transfer Money Between Accounts") },
+                text = {
+                    Column {
+                        Text("From Account:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        displayAccounts.forEachIndexed { idx, acc ->
+                            Surface(
+                                onClick = { fromAccountIndex = idx },
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (fromAccountIndex == idx) Color(0xFFC62828).copy(alpha = 0.15f) else Color(0xFFF5F5F5),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "${acc.aName} (€${String.format(Locale.US, "%.2f", acc.Balance)})",
+                                    fontSize = 14.sp,
+                                    fontWeight = if (fromAccountIndex == idx) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (fromAccountIndex == idx) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text("To Account:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        displayAccounts.forEachIndexed { idx, acc ->
+                            Surface(
+                                onClick = { toAccountIndex = idx },
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (toAccountIndex == idx) Color(0xFF2E7D32).copy(alpha = 0.15f) else Color(0xFFF5F5F5),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "${acc.aName} (€${String.format(Locale.US, "%.2f", acc.Balance)})",
+                                    fontSize = 14.sp,
+                                    fontWeight = if (toAccountIndex == idx) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (toAccountIndex == idx) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = transferAmountInput,
+                            onValueChange = { transferAmountInput = it },
+                            label = { Text("Transfer Amount (€)") },
+                            placeholder = { Text("0.00") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val cleanAmtStr = transferAmountInput.replace("€", "").replace(",", ".").trim()
+                            val amt = cleanAmtStr.toDoubleOrNull() ?: 0.0
+                            if (amt <= 0.0) {
+                                Toast.makeText(context, "Enter a valid transfer amount greater than 0", Toast.LENGTH_SHORT).show()
+                            } else if (fromAcc.AccountID == toAcc.AccountID) {
+                                Toast.makeText(context, "Select two different accounts for transfer", Toast.LENGTH_SHORT).show()
+                            } else {
+                                if (viewModel != null) {
+                                    val success = viewModel.transferMoney(
+                                        fromAccountId = fromAcc.AccountID,
+                                        toAccountId = toAcc.AccountID,
+                                        amount = amt
+                                    )
+                                    if (success) {
+                                        Toast.makeText(
+                                            context,
+                                            "Transferred €${String.format(Locale.US, "%.2f", amt)} from ${fromAcc.aName} to ${toAcc.aName}!",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                        transferAmountInput = ""
+                                        showTransferDialog = false
+                                    }
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                    ) {
+                        Text("Confirm Transfer")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTransferDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
     }
 }
 
 @Composable
-private fun Header(netWorth: String, onBackClick: () -> Unit) {
+private fun Header(
+    netWorth: String,
+    onBackClick: () -> Unit,
+    onTransferClick: () -> Unit = {}
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -311,7 +460,7 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
             Text(
                 text = netWorth,
@@ -319,8 +468,28 @@ private fun Header(netWorth: String, onBackClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onTransferClick,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, Color(0xFF2E7D32)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF2E7D32))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.CompareArrows,
+                        contentDescription = "Transfer Funds",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text("Transfer Funds", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

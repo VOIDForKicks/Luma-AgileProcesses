@@ -238,6 +238,65 @@ class FinanceViewModel : ViewModel() {
         syncUserToFirebase(user)
     }
 
+    fun transferMoney(fromAccountId: String, toAccountId: String, amount: Double): Boolean {
+        if (fromAccountId == toAccountId || amount <= 0.0) return false
+        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+
+        val fromAcc = user.accounts.find { it.AccountID == fromAccountId } ?: return false
+        val toAcc = user.accounts.find { it.AccountID == toAccountId } ?: return false
+
+        val currentDay = today.get(Calendar.DAY_OF_MONTH)
+        val currentMonthStr = currentMonthNames[today.get(Calendar.MONTH)]
+
+        val expenseTx = Transaction(
+            transactionID = UUID.randomUUID().toString(),
+            userID = activeUid,
+            title = "Transfer to ${toAcc.aName}",
+            amount = -amount,
+            catagory = "Transfer",
+            isExpense = true,
+            accountID = fromAccountId,
+            day = currentDay,
+            month = currentMonthStr
+        )
+
+        val incomeTx = Transaction(
+            transactionID = UUID.randomUUID().toString(),
+            userID = activeUid,
+            title = "Transfer from ${fromAcc.aName}",
+            amount = amount,
+            catagory = "Transfer",
+            isExpense = false,
+            accountID = toAccountId,
+            day = currentDay,
+            month = currentMonthStr
+        )
+
+        val updatedAccounts = user.accounts.map { acc ->
+            when (acc.AccountID) {
+                fromAccountId -> {
+                    acc.copy(
+                        Balance = acc.Balance - amount,
+                        Expenditure = acc.Expenditure + amount,
+                        transactions = acc.transactions + expenseTx
+                    )
+                }
+                toAccountId -> {
+                    acc.copy(
+                        Balance = acc.Balance + amount,
+                        Income = acc.Income + amount,
+                        transactions = acc.transactions + incomeTx
+                    )
+                }
+                else -> acc
+            }
+        }
+
+        user = user.copy(UserID = activeUid, accounts = updatedAccounts)
+        syncUserToFirebase(user)
+        return true
+    }
+
     fun addTransaction(
         accountID: String,
         title: String,

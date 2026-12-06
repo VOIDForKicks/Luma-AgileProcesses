@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -51,7 +52,7 @@ class FirebaseRepository {
                 Log.d(tag, "Firestore test connection successful!")
                 "SUCCESS: Document created in collection 'users' for UID: $uid"
             } else {
-                "ERROR: Connection timed out. Please update Firestore rules to test mode: allow read, write: if true;"
+                "ERROR: Connection timed out. Make sure 'users' collection exists in Firebase Console."
             }
         } catch (e: Exception) {
             Log.e(tag, "Firestore test connection error: ${e.message}", e)
@@ -69,12 +70,29 @@ class FirebaseRepository {
 
         return@withContext try {
             val userMap = userToMap(user.copy(UserID = uid))
+            val db = firestoreDb ?: return@withContext false
+
             val result = withTimeoutOrNull(10000) {
-                firestoreDb?.collection("users")?.document(uid)?.set(userMap)?.await()
+                // 1. Root User Document
+                val userDocRef = db.collection("users").document(uid)
+                userDocRef.set(userMap, SetOptions.merge()).await()
+
+                // 2. Sub-Collection /users/{uid}/accounts
+                user.accounts.forEach { acc ->
+                    val accMap = accountToMap(acc)
+                    val accDocRef = userDocRef.collection("accounts").document(acc.AccountID)
+                    accDocRef.set(accMap, SetOptions.merge()).await()
+
+                    // 3. Sub-Collection /users/{uid}/accounts/{accId}/transactions
+                    acc.transactions.forEach { tx ->
+                        val txMap = transactionToMap(tx)
+                        accDocRef.collection("transactions").document(tx.transactionID).set(txMap, SetOptions.merge()).await()
+                    }
+                }
                 true
             }
             if (result == true) {
-                Log.d(tag, "Successfully saved user $uid to Firestore!")
+                Log.d(tag, "Successfully saved user $uid and sub-collections to Firestore!")
                 true
             } else {
                 Log.w(tag, "Firestore write timed out for $uid")
@@ -118,12 +136,13 @@ class FirebaseRepository {
         if (uid.isBlank()) return@withContext null
 
         return@withContext try {
-            val doc = withTimeoutOrNull(8000) {
-                firestoreDb?.collection("users")?.document(uid)?.get()?.await()
+            val db = firestoreDb ?: return@withContext null
+            val userDoc = withTimeoutOrNull(8000) {
+                db.collection("users").document(uid).get().await()
             }
-            if (doc != null && doc.exists()) {
-                val data = doc.data
-                if (data != null) mapToUser(data) else doc.toObject(User::class.java)
+            if (userDoc != null && userDoc.exists()) {
+                val data = userDoc.data
+                if (data != null) mapToUser(data) else userDoc.toObject(User::class.java)
             } else {
                 null
             }
@@ -152,6 +171,42 @@ class FirebaseRepository {
         }
     }
 
+    private fun accountToMap(acc: Account): Map<String, Any?> {
+        return mapOf(
+            "accountID" to acc.AccountID,
+            "userID" to acc.UserID,
+            "aType" to acc.aType,
+            "aName" to acc.aName,
+            "balance" to acc.Balance,
+            "income" to acc.Income,
+            "expenditure" to acc.Expenditure,
+            "jointUserEmail" to acc.jointUserEmail
+        )
+    }
+
+    private fun transactionToMap(tx: Transaction): Map<String, Any?> {
+        return mapOf(
+            "transactionID" to tx.transactionID,
+            "userID" to tx.userID,
+            "title" to tx.title,
+            "amount" to tx.amount,
+            "catagory" to tx.catagory,
+            "isExpense" to tx.isExpense,
+            "accountID" to tx.accountID,
+            "recurringID" to tx.recurringID,
+            "day" to tx.day,
+            "month" to tx.month,
+            "recurring" to tx.recurring?.let { rec ->
+                mapOf(
+                    "recurringID" to rec.recurringID,
+                    "isRecurring" to rec.isRecurring,
+                    "startDate" to rec.startDate?.time,
+                    "frequency" to rec.frequency
+                )
+            }
+        )
+    }
+
     private fun userToMap(user: User): Map<String, Any?> {
         return mapOf(
             "userID" to user.UserID,
@@ -169,28 +224,7 @@ class FirebaseRepository {
                     "income" to acc.Income,
                     "expenditure" to acc.Expenditure,
                     "jointUserEmail" to acc.jointUserEmail,
-                    "transactions" to acc.transactions.map { tx ->
-                        mapOf(
-                            "transactionID" to tx.transactionID,
-                            "userID" to tx.userID,
-                            "title" to tx.title,
-                            "amount" to tx.amount,
-                            "catagory" to tx.catagory,
-                            "isExpense" to tx.isExpense,
-                            "accountID" to tx.accountID,
-                            "recurringID" to tx.recurringID,
-                            "day" to tx.day,
-                            "month" to tx.month,
-                            "recurring" to tx.recurring?.let { rec ->
-                                mapOf(
-                                    "recurringID" to rec.recurringID,
-                                    "isRecurring" to rec.isRecurring,
-                                    "startDate" to rec.startDate?.time,
-                                    "frequency" to rec.frequency
-                                )
-                            }
-                        )
-                    }
+                    "transactions" to acc.transactions.map { tx -> transactionToMap(tx) }
                 )
             }
         )
