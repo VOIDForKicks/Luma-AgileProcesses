@@ -4,7 +4,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,45 +27,59 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.luma_project.data.User
+import com.example.luma_project.ui.theme.LumaProjectTheme
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
+import com.google.firebase.appcheck.appCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.initialize
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        Firebase.initialize(context = this)
+        Firebase.appCheck.installAppCheckProviderFactory(
+            DebugAppCheckProviderFactory.getInstance()
+        )
+
+
         val auth: FirebaseAuth? = try {
-            if (FirebaseApp.getApps(this).isEmpty()) {
-                FirebaseApp.initializeApp(this)
-            }
+            FirebaseApp.initializeApp(this)
             FirebaseAuth.getInstance()
         } catch (e: Throwable) {
-            try {
-                val options = FirebaseOptions.Builder()
-                    .setApplicationId("1:459831959460:android:e40dca64fdc86303b8eb31")
-                    .setApiKey("AIzaSyD5-n7DriSDanvNHYLnEWp5H8BY5x7f3bE")
-                    .setProjectId("luma-8450d")
-                    .setDatabaseUrl("https://luma-8450d.firebasestorage.app")
-                    .build()
-                val app = FirebaseApp.initializeApp(this, options)
-                FirebaseAuth.getInstance(app)
-            } catch (e2: Throwable) {
-                e2.printStackTrace()
-                null
-            }
+            null
         }
 
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    val viewModel: FinanceViewModel = viewModel()
-                    val currentUser = auth?.currentUser
+            val viewModel: FinanceViewModel = viewModel()
+            val currentUser = auth?.currentUser
 
+            LumaProjectTheme(darkTheme = viewModel.isDarkMode) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+
+                    // Sync user data from Firebase when user signs in
+                    LaunchedEffect(currentUser) {
+                        if (currentUser != null) {
+                            viewModel.loadUserData(
+                                userId = currentUser.uid,
+                                fallbackEmail = currentUser.email ?: "",
+                                fallbackName = currentUser.displayName ?: ""
+                            )
+                        }
+                    }
+
+                    // Standard Auth Flow: Open "home" if logged in, else "login"
                     var currentScreen by remember {
                         mutableStateOf(
                             if (currentUser != null) "home" else "login"
@@ -70,25 +87,62 @@ class MainActivity : ComponentActivity() {
                     }
                     var showTransactionPanel by remember { mutableStateOf(false) }
                     var isLoading by remember { mutableStateOf(false) }
-                    var authErrorMessage by remember { mutableStateOf<String?>(null) }
 
                     var verificationEmail by remember {
                         mutableStateOf("")
                     }
 
-                    // Load cloud user data from Firebase when logged in
-                    LaunchedEffect(currentUser?.uid) {
-                        currentUser?.uid?.let { uid ->
-                            viewModel.loadUserData(
-                                userId = uid,
-                                fallbackEmail = currentUser.email ?: ""
-                            )
+                    val context = LocalContext.current
+                    val navigate: (String) -> Unit = { currentScreen = it }
+
+                    // Google Sign-In Result Launcher
+                    val googleSignInLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                        try {
+                            val account = task.getResult(ApiException::class.java)
+                            val idToken = account?.idToken
+                            if (idToken != null && auth != null) {
+                                val credential = GoogleAuthProvider.getCredential(idToken, null)
+                                isLoading = true
+                                auth.signInWithCredential(credential)
+                                    .addOnCompleteListener { authTask ->
+                                        isLoading = false
+                                        if (authTask.isSuccessful) {
+                                            val signedInUser = auth.currentUser
+                                            if (signedInUser != null) {
+                                                viewModel.registerUser(
+                                                    userId = signedInUser.uid,
+                                                    name = signedInUser.displayName ?: signedInUser.email?.substringBefore("@") ?: "Google User",
+                                                    email = signedInUser.email ?: ""
+                                                )
+                                            }
+                                            Toast.makeText(context, "Google Sign-In successful!", Toast.LENGTH_SHORT).show()
+                                            currentScreen = "home"
+                                        } else {
+                                            Toast.makeText(context, authTask.exception?.message ?: "Google Sign-In failed", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                            } else {
+                                Toast.makeText(context, "Google ID token is null", Toast.LENGTH_LONG).show()
+                            }
+                        } catch (e: ApiException) {
+                            isLoading = false
+                            Toast.makeText(context, "Google Sign-In Error: ${e.statusCode} - ${e.message}. (Did you add SHA-1 to Firebase Console?)", Toast.LENGTH_LONG).show()
                         }
                     }
 
-                    val navigate: (String) -> Unit = { currentScreen = it }
+                    val launchGoogleSignIn: () -> Unit = {
+                        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                            .requestIdToken("459831959460-hqus5capdgfbu9n3jhlmjv5ee82np0j2.apps.googleusercontent.com")
+                            .requestEmail()
+                            .build()
+                        val client = GoogleSignIn.getClient(this@MainActivity, gso)
+                        googleSignInLauncher.launch(client.signInIntent)
+                    }
 
-                    BackHandler(enabled = (currentScreen != "home" && currentScreen != "login")) {
+                    BackHandler(enabled = (currentScreen != "home")) {
                         currentScreen = "home"
                     }
 
@@ -97,18 +151,16 @@ class MainActivity : ComponentActivity() {
                     ) {
                         when (currentScreen) {
 
-                            // LOGIN & REGISTRATION SCREEN
+                            // LOGIN SCREEN
                             "login" -> LoginScreen(
                                 isLoading = isLoading,
-                                errorMessage = authErrorMessage,
-                                onSignUp = { name, email, password ->
+                                onSignUp = { fullName, email, password ->
                                     if (auth == null) {
                                         Toast.makeText(this@MainActivity, "Firebase unavailable", Toast.LENGTH_SHORT).show()
                                         currentScreen = "home"
                                         return@LoginScreen
                                     }
                                     isLoading = true
-                                    authErrorMessage = null
 
                                     auth.createUserWithEmailAndPassword(
                                         email.trim(),
@@ -118,30 +170,31 @@ class MainActivity : ComponentActivity() {
 
                                         if (task.isSuccessful) {
                                             val createdUser = auth.currentUser
-                                            val uid = createdUser?.uid ?: ""
+                                            val profileUpdates = UserProfileChangeRequest.Builder()
+                                                .setDisplayName(fullName)
+                                                .build()
+                                            createdUser?.updateProfile(profileUpdates)
 
-                                            val newUser = User(
-                                                UserID = uid,
-                                                uName = name,
-                                                email = email.trim(),
-                                                password = "",
-                                                accounts = emptyList()
-                                            )
-                                            viewModel.user = newUser
-                                            viewModel.syncUserToFirebase(newUser)
+                                            if (createdUser != null) {
+                                                viewModel.registerUser(
+                                                    userId = createdUser.uid,
+                                                    name = fullName,
+                                                    email = email.trim()
+                                                )
+                                            }
 
+                                            // Send verification in background without blocking login
                                             createdUser?.sendEmailVerification()
-                                                ?.addOnCompleteListener { emailTask ->
-                                                    if (emailTask.isSuccessful) {
-                                                        verificationEmail = email.trim()
-                                                        currentScreen = "verifyEmail"
-                                                    } else {
-                                                        currentScreen = "home"
-                                                    }
-                                                }
+
+                                            Toast.makeText(this@MainActivity, "Account created successfully!", Toast.LENGTH_SHORT).show()
+                                            currentScreen = "home"
                                         } else {
-                                            authErrorMessage = task.exception?.localizedMessage
-                                                ?: "Registration failed"
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                task.exception?.message
+                                                    ?: "Registration failed",
+                                                Toast.LENGTH_LONG
+                                            ).show()
                                         }
                                     }
                                 },
@@ -152,7 +205,6 @@ class MainActivity : ComponentActivity() {
                                         return@LoginScreen
                                     }
                                     isLoading = true
-                                    authErrorMessage = null
 
                                     auth.signInWithEmailAndPassword(
                                         email.trim(),
@@ -161,23 +213,27 @@ class MainActivity : ComponentActivity() {
                                         isLoading = false
 
                                         if (task.isSuccessful) {
-                                            val loggedInUser = auth.currentUser
-                                            if (loggedInUser != null) {
+                                            val user = auth.currentUser
+                                            if (user != null) {
                                                 viewModel.loadUserData(
-                                                    userId = loggedInUser.uid,
-                                                    fallbackEmail = email.trim()
+                                                    userId = user.uid,
+                                                    fallbackEmail = user.email ?: email.trim(),
+                                                    fallbackName = user.displayName ?: email.trim().substringBefore("@")
                                                 )
                                             }
+                                            Toast.makeText(this@MainActivity, "Logged in successfully!", Toast.LENGTH_SHORT).show()
                                             currentScreen = "home"
                                         } else {
-                                            authErrorMessage = task.exception?.localizedMessage
-                                                ?: "Login failed. Please check your credentials."
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                task.exception?.message
+                                                    ?: "Login failed",
+                                                Toast.LENGTH_LONG
+                                            ).show()
                                         }
                                     }
                                 },
-                                onSkipAsGuest = {
-                                    currentScreen = "home"
-                                }
+                                onGoogleSignIn = launchGoogleSignIn
                             )
 
                             // EMAIL VERIFICATION SCREEN
@@ -201,28 +257,11 @@ class MainActivity : ComponentActivity() {
                                 Spacer(modifier = Modifier.height(24.dp))
 
                                 Button(
-                                    onClick = {
-                                        auth?.currentUser?.reload()
-                                            ?.addOnCompleteListener { task ->
-                                                if (task.isSuccessful &&
-                                                    auth.currentUser?.isEmailVerified == true
-                                                ) {
-                                                    auth.currentUser?.uid?.let { uid ->
-                                                        viewModel.loadUserData(uid, fallbackEmail = verificationEmail)
-                                                    }
-                                                    currentScreen = "home"
-                                                } else {
-                                                    Toast.makeText(
-                                                        this@MainActivity,
-                                                        "Your email has not been verified yet.",
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
-                                                }
-                                            }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
+                                    onClick = { currentScreen = "home" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                 ) {
-                                    Text("I've verified my email")
+                                    Text("Continue to App")
                                 }
 
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -254,7 +293,6 @@ class MainActivity : ComponentActivity() {
                                 TextButton(
                                     onClick = {
                                         auth?.signOut()
-                                        viewModel.logout()
                                         currentScreen = "login"
                                     },
                                     modifier = Modifier.fillMaxWidth()
@@ -274,6 +312,7 @@ class MainActivity : ComponentActivity() {
                             // INCOME SCREEN
                             "income" -> IncomeScreen(
                                 viewModel = viewModel,
+                                onAddClick = { showTransactionPanel = true },
                                 onBackClick = { currentScreen = "home" },
                                 onNavigate = navigate
                             )
@@ -281,6 +320,7 @@ class MainActivity : ComponentActivity() {
                             // EXPENSES SCREEN
                             "expenses" -> ExpensesScreen(
                                 viewModel = viewModel,
+                                onAddClick = { showTransactionPanel = true },
                                 onBackClick = { currentScreen = "home" },
                                 onNavigate = navigate
                             )
@@ -313,17 +353,39 @@ class MainActivity : ComponentActivity() {
                             )
 
                             // PROFILE SCREEN
-                            "profile" -> ProfileScreen(
-                                userName = viewModel.user.uName,
-                                userEmail = auth?.currentUser?.email ?: viewModel.user.email,
-                                onBackClick = { currentScreen = "home" },
-                                onNavigate = navigate,
-                                onLogout = {
-                                    auth?.signOut()
-                                    viewModel.logout()
-                                    currentScreen = "login"
+                            "profile" -> {
+                                val activeUser = auth?.currentUser
+                                val profileName = viewModel.user.uName.ifBlank {
+                                    activeUser?.displayName.orEmpty().ifBlank {
+                                        activeUser?.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() } ?: "Luma User"
+                                    }
                                 }
-                            )
+                                val profileEmail = activeUser?.email.orEmpty().ifBlank {
+                                    viewModel.user.email.ifBlank { "user@example.com" }
+                                }
+
+                                ProfileScreen(
+                                    userName = profileName,
+                                    userEmail = profileEmail,
+                                    isDarkMode = viewModel.isDarkMode,
+                                    onToggleDarkMode = { viewModel.toggleDarkMode() },
+                                    onUpdateUserInfo = { newName, newEmail ->
+                                        viewModel.user = viewModel.user.copy(uName = newName, email = newEmail)
+                                        val req = UserProfileChangeRequest.Builder()
+                                            .setDisplayName(newName)
+                                            .build()
+                                        activeUser?.updateProfile(req)
+                                        viewModel.syncUserToFirebase()
+                                    },
+                                    onSignOut = {
+                                        auth?.signOut()
+                                        viewModel.logout()
+                                        currentScreen = "login"
+                                    },
+                                    onBackClick = { currentScreen = "home" },
+                                    onNavigate = navigate
+                                )
+                            }
 
                             // HOME SCREEN
                             else -> HomeScreen(

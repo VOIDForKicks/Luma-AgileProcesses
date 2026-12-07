@@ -1,40 +1,47 @@
 package com.example.luma_project
 
 import android.util.Patterns
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Mail
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val PurplePrimary = Color(0xFF6750A4)
+private val PurpleAccent = Color(0xFF6750A4)
+private val CardBg = Color(0xFFFFFFFF)
+private val BorderColor = Color(0xFFE0E0E0)
+private val TextPrimary = Color(0xFF222222)
+private val TextGrey = Color(0xFF757575)
 
 @Composable
 fun LoginScreen(
     isLoading: Boolean = false,
-    errorMessage: String? = null,
-    onSignUp: (name: String, email: String, password: String) -> Unit = { _, _, _ -> },
-    onLogin: (email: String, password: String) -> Unit = { _, _ -> },
-    onSkipAsGuest: (() -> Unit)? = null
+    onSignUp: (String, String, String) -> Unit = { _, _, _ -> },
+    onLogin: (String, String) -> Unit = { _, _ -> },
+    onGoogleSignIn: () -> Unit = {}
 ) {
     var isSignUp by remember { mutableStateOf(false) }
 
@@ -46,336 +53,399 @@ fun LoginScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
 
-    var nameError by remember { mutableStateOf(false) }
     var emailError by remember { mutableStateOf(false) }
     var passwordError by remember { mutableStateOf(false) }
     var confirmPasswordError by remember { mutableStateOf(false) }
-    var localErrorMessage by remember { mutableStateOf<String?>(null) }
-
-    val currentError = errorMessage ?: localErrorMessage
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(Color(0xFFFAFAFA)),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp)
+                .fillMaxWidth()
+                .padding(24.dp)
                 .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(32.dp))
-
+            // App Logo & Title Header
             Text(
                 text = "Luma",
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Bold,
-                color = PurplePrimary
+                fontSize = 36.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = PurpleAccent
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Personal Finance & Cloud Insights",
+                text = if (isSignUp) "Create your new Luma account" else "Sign in to your Luma account",
                 fontSize = 14.sp,
-                color = Color.Gray
+                color = TextGrey
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Tab switch between Login and Register
-            Row(
+            // Segmented Mode Tab Switcher (Log In vs Sign Up)
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color(0xFFEEEEEE),
                 modifier = Modifier
                     .fillMaxWidth(0.9f)
                     .height(48.dp)
-                    .background(Color(0xFFF3EDF7), shape = RoundedCornerShape(24.dp))
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    onClick = {
-                        isSignUp = false
-                        localErrorMessage = null
-                    },
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (!isSignUp) PurplePrimary else Color.Transparent
+                        .fillMaxSize()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Log In",
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (!isSignUp) Color.White else Color.DarkGray
-                        )
-                    }
-                }
-
-                Surface(
-                    onClick = {
-                        isSignUp = true
-                        localErrorMessage = null
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (isSignUp) PurplePrimary else Color.Transparent
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Register",
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isSignUp) Color.White else Color.DarkGray
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = if (isSignUp) "Create your Cloud Account" else "Welcome back",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF1D1B20)
-            )
-            Text(
-                text = if (isSignUp) "Sync your financial data across all your devices" else "Sign in to access your saved transactions and accounts",
-                fontSize = 13.sp,
-                color = Color.Gray,
-                modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
-            )
-
-            // Display Error Banner if any
-            if (!currentError.isNullOrBlank()) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEEBEE)),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = currentError,
-                        color = Color(0xFFC62828),
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            // Name Field (Only for Sign Up)
-            if (isSignUp) {
-                OutlinedTextField(
-                    value = fullName,
-                    onValueChange = {
-                        fullName = it
-                        nameError = false
-                        localErrorMessage = null
-                    },
-                    label = { Text("Full Name") },
-                    leadingIcon = {
-                        Icon(Icons.Default.Person, contentDescription = null, tint = PurplePrimary)
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        keyboardType = KeyboardType.Text
-                    ),
-                    isError = nameError,
-                    supportingText = {
-                        if (nameError) {
-                            Text("Please enter your name")
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-
-            // Email Field
-            OutlinedTextField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    emailError = false
-                    localErrorMessage = null
-                },
-                label = { Text("Email address") },
-                leadingIcon = {
-                    Icon(Icons.Default.Mail, contentDescription = null, tint = PurplePrimary)
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email
-                ),
-                isError = emailError,
-                supportingText = {
-                    if (emailError) {
-                        Text("Please enter a valid email address")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Password Field
-            OutlinedTextField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    passwordError = false
-                    localErrorMessage = null
-                },
-                label = { Text("Password") },
-                leadingIcon = {
-                    Icon(Icons.Default.Lock, contentDescription = null, tint = PurplePrimary)
-                },
-                singleLine = true,
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = "Toggle password visibility"
-                        )
-                    }
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password
-                ),
-                isError = passwordError,
-                supportingText = {
-                    if (passwordError) {
-                        Text("Password must be at least 6 characters")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Confirm Password Field (Only for Sign Up)
-            if (isSignUp) {
-                Spacer(modifier = Modifier.height(10.dp))
-
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
-                        confirmPasswordError = false
-                        localErrorMessage = null
-                    },
-                    label = { Text("Confirm Password") },
-                    leadingIcon = {
-                        Icon(Icons.Default.Lock, contentDescription = null, tint = PurplePrimary)
-                    },
-                    singleLine = true,
-                    visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
-                            Icon(
-                                imageVector = if (confirmPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = "Toggle password visibility"
+                    // Log In Tab
+                    Surface(
+                        onClick = {
+                            isSignUp = false
+                            emailError = false
+                            passwordError = false
+                            confirmPasswordError = false
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = if (!isSignUp) Color.White else Color.Transparent,
+                        shadowElevation = if (!isSignUp) 2.dp else 0.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Log In",
+                                fontSize = 14.sp,
+                                fontWeight = if (!isSignUp) FontWeight.Bold else FontWeight.Medium,
+                                color = if (!isSignUp) TextPrimary else TextGrey
                             )
                         }
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password
-                    ),
-                    isError = confirmPasswordError,
-                    supportingText = {
-                        if (confirmPasswordError) {
-                            Text("Passwords do not match")
+                    }
+
+                    // Sign Up Tab
+                    Surface(
+                        onClick = {
+                            isSignUp = true
+                            emailError = false
+                            passwordError = false
+                            confirmPasswordError = false
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = if (isSignUp) PurpleAccent else Color.Transparent,
+                        shadowElevation = if (isSignUp) 2.dp else 0.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Create Account",
+                                fontSize = 14.sp,
+                                fontWeight = if (isSignUp) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSignUp) Color.White else TextGrey
+                            )
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Submit Button
-            Button(
-                onClick = {
-                    localErrorMessage = null
-                    emailError = !Patterns.EMAIL_ADDRESS
-                        .matcher(email.trim())
-                        .matches()
-                    passwordError = password.length < 6
-
-                    if (isSignUp) {
-                        nameError = fullName.isBlank()
-                        confirmPasswordError = password != confirmPassword
-
-                        if (!nameError && !emailError && !passwordError && !confirmPasswordError) {
-                            onSignUp(fullName.trim(), email.trim(), password)
-                        }
-                    } else {
-                        if (!emailError && !passwordError) {
-                            onLogin(email.trim(), password)
-                        }
-                    }
-                },
-                enabled = !isLoading,
-                colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary),
-                shape = RoundedCornerShape(12.dp),
+            // Main Form Container Card
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .border(1.dp, BorderColor, RoundedCornerShape(16.dp)),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = CardBg),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = Color.White,
-                        strokeWidth = 2.5.dp
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Header Chip Indicator
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isSignUp) PurpleAccent.copy(alpha = 0.12f) else Color(0xFFF0F0F0)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isSignUp) Icons.Outlined.PersonAdd else Icons.AutoMirrored.Outlined.Login,
+                                contentDescription = null,
+                                tint = if (isSignUp) PurpleAccent else TextPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isSignUp) "NEW USER REGISTRATION" else "WELCOME BACK",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSignUp) PurpleAccent else TextPrimary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Full Name input field (Only shown for Sign Up)
+                    if (isSignUp) {
+                        OutlinedTextField(
+                            value = fullName,
+                            onValueChange = { fullName = it },
+                            label = { Text("Full Name") },
+                            placeholder = { Text("e.g. Alex Morgan") },
+                            singleLine = true,
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Person, contentDescription = null, tint = TextGrey)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
+                    // Email Address field
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = {
+                            email = it
+                            emailError = false
+                        },
+                        label = { Text("Email Address") },
+                        placeholder = { Text("name@example.com") },
+                        singleLine = true,
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Email, contentDescription = null, tint = TextGrey)
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        isError = emailError,
+                        supportingText = {
+                            if (emailError) {
+                                Text("Please enter a valid email address", color = MaterialTheme.colorScheme.error)
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                } else {
-                    Text(
-                        text = if (isSignUp) "Create Account & Sync" else "Log In & Sync",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Password field
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            passwordError = false
+                        },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Lock, contentDescription = null, tint = TextGrey)
+                        },
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = "Toggle password visibility"
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = passwordError,
+                        supportingText = {
+                            if (passwordError) {
+                                Text("Password must be at least 6 characters", color = MaterialTheme.colorScheme.error)
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
                     )
+
+                    // Confirm Password field (Only shown for Sign Up)
+                    if (isSignUp) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = confirmPassword,
+                            onValueChange = {
+                                confirmPassword = it
+                                confirmPasswordError = false
+                            },
+                            label = { Text("Confirm Password") },
+                            singleLine = true,
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Lock, contentDescription = null, tint = TextGrey)
+                            },
+                            visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                                    Icon(
+                                        imageVector = if (confirmPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = "Toggle confirm password visibility"
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            isError = confirmPasswordError,
+                            supportingText = {
+                                if (confirmPasswordError) {
+                                    Text("Passwords do not match", color = MaterialTheme.colorScheme.error)
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // Primary Action Button
+                    Button(
+                        onClick = {
+                            emailError = !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+                            passwordError = password.length < 6
+                            if (isSignUp) {
+                                confirmPasswordError = (password != confirmPassword)
+                            }
+
+                            if (!emailError && !passwordError && (!isSignUp || !confirmPasswordError)) {
+                                if (isSignUp) {
+                                    val resolvedName = fullName.trim().ifBlank { email.trim().substringBefore("@") }
+                                    onSignUp(resolvedName, email.trim(), password)
+                                } else {
+                                    onLogin(email.trim(), password)
+                                }
+                            }
+                        },
+                        enabled = !isLoading,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isSignUp) PurpleAccent else Color(0xFF222222)
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isSignUp) Icons.Outlined.PersonAdd else Icons.AutoMirrored.Outlined.Login,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isSignUp) "Create Free Account" else "Log In to Luma",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // OR Divider
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderColor)
+                        Text(
+                            text = "  OR  ",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextGrey
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderColor)
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Sign in with Google Button
+                    OutlinedButton(
+                        onClick = onGoogleSignIn,
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF4285F4),
+                                modifier = Modifier.size(22.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "G",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Sign in with Google",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
+                            )
+                        }
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Bottom Switch Helper Button
             TextButton(
                 onClick = {
                     isSignUp = !isSignUp
-                    nameError = false
                     emailError = false
                     passwordError = false
                     confirmPasswordError = false
-                    localErrorMessage = null
                 },
                 enabled = !isLoading
             ) {
                 Text(
-                    text = if (isSignUp) "Already have an account? Log in" else "Don't have an account? Create one now",
-                    color = PurplePrimary
+                    text = if (isSignUp) {
+                        "Already registered? Log in to your account"
+                    } else {
+                        "New to Luma? Create a free account"
+                    },
+                    fontSize = 14.sp,
+                    color = PurpleAccent,
+                    fontWeight = FontWeight.Medium
                 )
             }
-
-            if (onSkipAsGuest != null) {
-                TextButton(
-                    onClick = onSkipAsGuest,
-                    enabled = !isLoading
-                ) {
-                    Text(
-                        text = "Continue as Guest (Local Only)",
-                        color = Color.Gray,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }

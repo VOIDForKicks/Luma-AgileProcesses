@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,11 +32,12 @@ data class ExpenseModel(
 @Composable
 fun ExpensesScreen(
     viewModel: FinanceViewModel,
+    onAddClick: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
 ) {
-    val black = Color(0xFF222222)
-    val grey = Color(0xFF888888)
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     val expenses = viewModel.user.accounts.flatMap { acc ->
         acc.transactions.filter { it.isExpense }.map {
@@ -52,7 +54,7 @@ fun ExpensesScreen(
                         text = "Expense Transactions",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = black
+                        color = textPrimary
                     )
                 },
                 navigationIcon = {
@@ -60,22 +62,34 @@ fun ExpensesScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = "Back",
-                            tint = black
+                            tint = textPrimary
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
         bottomBar = { AppBottomBar("home", onNavigate) },
-        containerColor = Color.White
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddClick,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.White
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Add Expense"
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 .padding(horizontal = 19.dp)
         ) {
@@ -84,7 +98,7 @@ fun ExpensesScreen(
             Text(
                 text = "Month-to-Date Expenses",
                 fontSize = 14.sp,
-                color = grey
+                color = textSecondary
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -108,14 +122,14 @@ fun ExpensesScreen(
                 text = "Recent Expenses",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = black
+                color = textPrimary
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             if (expenses.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Text("No expense transactions found", color = grey, modifier = Modifier.padding(top = 24.dp))
+                    Text("No expense transactions found", color = textSecondary, modifier = Modifier.padding(top = 24.dp))
                 }
             } else {
                 LazyColumn(
@@ -133,15 +147,16 @@ fun ExpensesScreen(
 
 @Composable
 fun ExpenseRowItem(expense: ExpenseModel) {
-    val black = Color(0xFF222222)
-    val grey = Color(0xFF888888)
+    val textPrimary = MaterialTheme.colorScheme.onSurface
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(7.dp))
             .border(
                 width = 1.dp,
-                color = Color.LightGray.copy(alpha = 0.5f),
+                color = textSecondary.copy(alpha = 0.3f),
                 shape = RoundedCornerShape(7.dp)
             )
             .padding(16.dp),
@@ -153,13 +168,13 @@ fun ExpenseRowItem(expense: ExpenseModel) {
                 text = expense.title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = black
+                color = textPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = expense.category,
                 fontSize = 12.sp,
-                color = grey
+                color = textSecondary
             )
         }
 
@@ -176,7 +191,7 @@ fun ExpenseRowItem(expense: ExpenseModel) {
             Text(
                 text = expense.date,
                 fontSize = 12.sp,
-                color = grey
+                color = textSecondary
             )
         }
     }
