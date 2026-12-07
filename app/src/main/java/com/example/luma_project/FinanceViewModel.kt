@@ -39,25 +39,33 @@ data class AiSpendingInsight(
     val tips: List<String>
 )
 
-class FinanceViewModel(application: Application) : AndroidViewModel(application) {
-    private val prefs = application.getSharedPreferences("luma_app_prefs", Context.MODE_PRIVATE)
+class FinanceViewModel(application: Application = Application()) : AndroidViewModel(application) {
+    private val prefs = try {
+        application.getSharedPreferences("luma_app_prefs", Context.MODE_PRIVATE)
+    } catch (e: Throwable) {
+        null
+    }
 
     private val today = Calendar.getInstance()
     val currentMonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
     var selectedYear by mutableStateOf(today.get(Calendar.YEAR))
     var selectedMonth by mutableStateOf(today.get(Calendar.MONTH) + 1) // 1-based (1 = Jan, 12 = Dec)
-    var selectedDay by mutableStateOf(today.get(Calendar.DAY_OF_MONTH))
+    var selectedDay by mutableStateOf(0) // Default: no day selected (shows full month breakdown)
 
     var isGeminiLoading by mutableStateOf(false)
     var geminiAnalysisText by mutableStateOf<String?>(null)
 
-    var isDarkMode by mutableStateOf(prefs.getBoolean("dark_mode_enabled", false))
+    var isDarkMode by mutableStateOf(prefs?.getBoolean("dark_mode_enabled", false) ?: false)
         private set
 
     fun toggleDarkMode() {
         isDarkMode = !isDarkMode
-        prefs.edit { putBoolean("dark_mode_enabled", isDarkMode) }
+        try {
+            prefs?.edit { putBoolean("dark_mode_enabled", isDarkMode) }
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
     }
 
     private val firebaseRepo = FirebaseRepository()
@@ -70,9 +78,30 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
+    private val currentAuthUid: String?
+        get() = try {
+            FirebaseAuth.getInstance().currentUser?.uid
+        } catch (e: Throwable) {
+            null
+        }
+
+    private val currentAuthDisplayName: String?
+        get() = try {
+            FirebaseAuth.getInstance().currentUser?.displayName
+        } catch (e: Throwable) {
+            null
+        }
+
+    private val currentAuthEmail: String?
+        get() = try {
+            FirebaseAuth.getInstance().currentUser?.email
+        } catch (e: Throwable) {
+            null
+        }
+
     private val defaultMainAccount = Account(
         AccountID = "acc_main_default",
-        UserID = FirebaseAuth.getInstance().currentUser?.uid ?: "user_01",
+        UserID = currentAuthUid ?: "user_01",
         aType = "Checking",
         aName = "Main Account",
         Balance = 0.0,
@@ -83,12 +112,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     var user by mutableStateOf(
         User(
-            UserID = FirebaseAuth.getInstance().currentUser?.uid ?: "",
-            uName = FirebaseAuth.getInstance().currentUser?.displayName ?: "Luma User",
+            UserID = currentAuthUid ?: "",
+            uName = currentAuthDisplayName ?: "Luma User",
             password = "",
-            email = FirebaseAuth.getInstance().currentUser?.email ?: "",
+            email = currentAuthEmail ?: "",
             phoneNumber = "",
-            accounts = listOf(defaultMainAccount)
+            accounts = emptyList()
         )
     )
 
@@ -190,7 +219,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun syncUserToFirebase(updatedUser: User = user) {
-        val activeUid = updatedUser.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        val activeUid = updatedUser.UserID.ifBlank { currentAuthUid ?: "" }
         if (activeUid.isBlank()) return
 
         val targetUser = updatedUser.copy(UserID = activeUid)
@@ -222,7 +251,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addAccount(name: String, type: String, initialBalance: Double, jointUserEmail: String = "") {
-        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        val activeUid = user.UserID.ifBlank { currentAuthUid ?: "" }
         val newAccount = Account(
             AccountID = UUID.randomUUID().toString(),
             UserID = activeUid,
@@ -324,7 +353,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         month: String = currentMonthNames[today.get(Calendar.MONTH)],
         recurring: Recurring? = null
     ) {
-        val activeUid = user.UserID.ifBlank { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+        val activeUid = user.UserID.ifBlank { currentAuthUid ?: "" }
         var currentAccounts = user.accounts
         if (currentAccounts.isEmpty()) {
             currentAccounts = listOf(defaultMainAccount.copy(UserID = activeUid))

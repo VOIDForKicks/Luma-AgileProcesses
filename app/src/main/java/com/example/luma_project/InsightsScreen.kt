@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.atan2
 
 data class PieSliceData(
@@ -44,7 +45,6 @@ data class PieSliceData(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InsightsScreen(
-
     viewModel: FinanceViewModel,
     onNavigateToIncome: () -> Unit = {},
     onNavigateToExpenses: () -> Unit = {},
@@ -60,7 +60,7 @@ fun InsightsScreen(
         mutableStateOf(viewModel.generateAiSpendingInsights())
     }
 
-    var insightText: String? by remember{mutableStateOf("Loading...")}
+    var insightText: String? by remember { mutableStateOf("Loading...") }
 
     LaunchedEffect(Unit) {
         insightText = AIInsights.genInsights(true)
@@ -101,29 +101,56 @@ fun InsightsScreen(
         Color(0xFF546E7A)  // General - Slate
     )
 
-    // Build slices: Income vs Expenses categories
-    val pieSlices = remember(aiInsight, viewModel.totalIncome, viewModel.totalExpenditure) {
-        val list = mutableListOf<PieSliceData>()
-        val totalExp = viewModel.totalExpenditure
-        val totalInc = viewModel.totalIncome
+    // Dynamic transactions filtering based on calendar selected day
+    val selectedDayTxs = remember(viewModel.user.accounts, viewModel.selectedDay) {
+        val allTxs = viewModel.user.accounts.flatMap { it.transactions }
+        if (viewModel.selectedDay > 0) {
+            allTxs.filter { it.day == viewModel.selectedDay }
+        } else {
+            allTxs
+        }
+    }
 
-        if (totalExp > 0) {
-            aiInsight.categoryBreakdown.forEachIndexed { index, cat ->
+    val selectedDayExpenses = remember(selectedDayTxs) {
+        selectedDayTxs.filter { it.isExpense }
+    }
+
+    val selectedDayIncomes = remember(selectedDayTxs) {
+        selectedDayTxs.filter { !it.isExpense }
+    }
+
+    val displayedTotalExpenses = remember(selectedDayExpenses) {
+        selectedDayExpenses.sumOf { abs(it.amount) }
+    }
+
+    val displayedTotalIncome = remember(selectedDayIncomes) {
+        selectedDayIncomes.sumOf { abs(it.amount) }
+    }
+
+    // Build slices: Income vs Expenses categories for selected day (or full month)
+    val pieSlices = remember(selectedDayExpenses, selectedDayIncomes, displayedTotalExpenses, displayedTotalIncome) {
+        val list = mutableListOf<PieSliceData>()
+
+        if (displayedTotalExpenses > 0) {
+            val catGroups = selectedDayExpenses.groupBy { it.catagory.ifBlank { "General" } }
+                .mapValues { entry -> entry.value.sumOf { abs(it.amount) } }
+
+            catGroups.entries.sortedByDescending { it.value }.forEachIndexed { index, (catName, amt) ->
                 val sliceColor = categoryColors[index % categoryColors.size]
                 list.add(
                     PieSliceData(
-                        label = cat.categoryName,
-                        amount = cat.totalAmount,
-                        percentage = cat.percentageOfTotal,
+                        label = catName,
+                        amount = amt,
+                        percentage = (amt / displayedTotalExpenses).toFloat(),
                         color = sliceColor
                     )
                 )
             }
-        } else if (totalInc > 0) {
+        } else if (displayedTotalIncome > 0) {
             list.add(
                 PieSliceData(
                     label = "Income",
-                    amount = totalInc,
+                    amount = displayedTotalIncome,
                     percentage = 1.0f,
                     color = Color(0xFF2E7D32)
                 )
@@ -192,14 +219,26 @@ fun InsightsScreen(
                                 color = textSecondary.copy(alpha = 0.15f),
                                 modifier = Modifier.padding(2.dp)
                             ) {
-                                Text(text = "$currentMonthName ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                Text(
+                                    text = "$currentMonthName ▾",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = textPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
                             }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = textSecondary.copy(alpha = 0.15f),
                                 modifier = Modifier.padding(2.dp)
                             ) {
-                                Text(text = "${viewModel.selectedYear} ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                Text(
+                                    text = "${viewModel.selectedYear} ▾",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = textPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
                             }
                         }
 
@@ -245,7 +284,12 @@ fun InsightsScreen(
                                                 shape = RoundedCornerShape(8.dp)
                                             )
                                             .clickable {
-                                                viewModel.selectDate(dayNum, viewModel.selectedMonth, viewModel.selectedYear)
+                                                if (viewModel.selectedDay == dayNum) {
+                                                    // Toggle off back to full month view
+                                                    viewModel.selectDate(0, viewModel.selectedMonth, viewModel.selectedYear)
+                                                } else {
+                                                    viewModel.selectDate(dayNum, viewModel.selectedMonth, viewModel.selectedYear)
+                                                }
                                                 aiInsight = viewModel.generateAiSpendingInsights()
                                             },
                                         contentAlignment = Alignment.Center
@@ -268,7 +312,7 @@ fun InsightsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Interactive Donut Pie Chart Card
+            // Interactive Donut Pie Chart Card (Updates for selected day)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -282,19 +326,49 @@ fun InsightsScreen(
                         .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = "Spending Breakdown",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textPrimary,
-                        modifier = Modifier.align(Alignment.Start)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (viewModel.selectedDay > 0) {
+                                "Breakdown for $currentMonthName ${viewModel.selectedDay}"
+                            } else {
+                                "Spending Breakdown"
+                            },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textPrimary
+                        )
+
+                        if (viewModel.selectedDay > 0) {
+                            Surface(
+                                onClick = { viewModel.selectDate(0, viewModel.selectedMonth, viewModel.selectedYear) },
+                                shape = RoundedCornerShape(20.dp),
+                                color = primaryPurple.copy(alpha = 0.15f)
+                            ) {
+                                Text(
+                                    text = "Full Month ✕",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryPurple,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     InteractiveDonutPieChart(
                         slices = pieSlices,
-                        totalExpenses = viewModel.totalExpenditure,
+                        totalExpenses = displayedTotalExpenses,
+                        emptyMessage = if (viewModel.selectedDay > 0) {
+                            "No transactions recorded on $currentMonthName ${viewModel.selectedDay}"
+                        } else {
+                            "No expenses recorded to chart yet."
+                        },
                         onNavigateToExpenses = onNavigateToExpenses
                     )
                 }
@@ -377,12 +451,10 @@ fun InsightsScreen(
                             )
                         }
                     }
-
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-
 
             // Income and Expenses Access Buttons
             Row(
@@ -417,6 +489,7 @@ fun InsightsScreen(
 fun InteractiveDonutPieChart(
     slices: List<PieSliceData>,
     totalExpenses: Double,
+    emptyMessage: String = "No expenses recorded to chart yet.",
     onNavigateToExpenses: () -> Unit
 ) {
     val textPrimary = MaterialTheme.colorScheme.onBackground
@@ -431,9 +504,11 @@ fun InteractiveDonutPieChart(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "No expenses recorded to chart yet.",
+                text = emptyMessage,
                 color = textSecondary,
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
         return

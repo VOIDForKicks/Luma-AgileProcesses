@@ -1,5 +1,6 @@
 package com.example.luma_project
 
+import android.app.Application
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -12,7 +13,7 @@ class FinanceViewModelTest {
 
     @Before
     fun setUp() {
-        viewModel = FinanceViewModel()
+        viewModel = FinanceViewModel(Application())
     }
 
     /**
